@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Form Nhận Xét Piano</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f1f3f4;
+      color: #202124;
+      margin: 0;
+      padding: 14px;
+    }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    }
+    h1 { font-size: 19px; margin: 0 0 4px; }
+    .sub { font-size: 13px; color: #5f6368; margin: 0 0 12px; }
+    label.field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin: 12px 0 6px;
+    }
+    select, input[type="text"], input[type="date"], textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+      font-size: 15px;
+      background: #fff;
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #f8f9fa;
+      cursor: pointer;
+    }
+    .meta-hint {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #e8f0fe;
+      color: #174ea6;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .btn-main {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #1a73e8;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .out-box {
+      background: #f8f9fa;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+      padding: 12px;
+      white-space: pre-wrap;
+      font-size: 14px;
+      line-height: 1.45;
+      margin: 8px 0 10px;
+    }
+    .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .btn-copy {
+      padding: 10px 8px;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+      background: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-copy.ok { background: #188038; color: #fff; border-color: #188038; }
+    .warn { color: #c5221f; font-size: 13px; font-weight: 600; margin-top: 8px; }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #202124; color: #fff; padding: 10px 16px; border-radius: 20px;
+      font-size: 13px; display: none;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Nhận xét Piano (Copy nhanh Classroom)</h1>
+    <p class="sub">Điền xong bấm Tạo văn bản → Copy từng phần dán vào Classroom.</p>
+
+    <label class="field-label">Học viên</label>
+    <select id="studentSelect"></select>
+    <div id="studentMeta" class="meta-hint"></div>
+
+    <div class="row-2">
+      <div>
+        <label class="field-label">Số buổi</label>
+        <input type="text" id="sessionNum" placeholder="VD: 9" />
+      </div>
+      <div>
+        <label class="field-label">Ngày học</label>
+        <input type="date" id="studyDate" />
+      </div>
+    </div>
+
+    <label class="field-label">Sách (12 đầu sách chuẩn)</label>
+    <select id="bookSelect"></select>
+
+    <div class="row-2">
+      <div>
+        <label class="field-label">Ôn bài cũ</label>
+        <select id="reviewOld">
+          <option value="Có">Có</option>
+          <option value="Không">Không</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Trang bài cũ</label>
+        <input type="text" id="oldPage" placeholder="VD: 28" />
+      </div>
+    </div>
+    <label class="field-label">Mức đạt bài cũ</label>
+    <div class="chips" id="oldSteps"></div>
+
+    <div class="row-2">
+      <div>
+        <label class="field-label">Trang bài mới (trên lớp)</label>
+        <input type="text" id="newPage" placeholder="VD: 30" />
+      </div>
+      <div>
+        <label class="field-label">Trang bài tập / lý thuyết</label>
+        <input type="text" id="hwPage" placeholder="VD: 28" />
+      </div>
+    </div>
+    <label class="field-label">Bài mới đã làm tới bước</label>
+    <div class="chips" id="newSteps"></div>
+
+    <label class="field-label">Về nhà luyện tập bài mới (15–30 phút/ngày)</label>
+    <div class="chips" id="homeSteps"></div>
+    <label class="field-label">Ôn lý thuyết về nhà</label>
+    <input type="text" id="theoryHome" placeholder="VD: Ôn khóa Sol/Fa & bài tập tr.28" />
+
+    <label class="field-label">Thái độ học</label>
+    <select id="attitude">
+      <option value="Tập trung, hợp tác tốt">Tập trung, hợp tác tốt</option>
+      <option value="Tập trung nhưng cần nhắc nhịp">Tập trung nhưng cần nhắc nhịp</option>
+      <option value="Hơi mất tập trung, cần động viên">Hơi mất tập trung, cần động viên</option>
+      <option value="Dễ nản khi gặp đoạn khó">Dễ nản khi gặp đoạn khó</option>
+    </select>
+
+    <label class="field-label">Nội dung đã học & tiến bộ</label>
+    <textarea id="progress" placeholder="VD: Đọc nốt nhanh hơn hôm trước..."></textarea>
+
+    <label class="field-label">Điểm làm tốt</label>
+    <input type="text" id="goodPoint" placeholder="VD: Giữ nhịp đều ở tay phải" />
+
+    <label class="field-label">Cần cải thiện</label>
+    <input type="text" id="improvePoint" placeholder="VD: Bình tĩnh xử lý khi sai, tránh vội" />
+
+    <div style="margin-top:14px;">
+      <button class="btn-main" onclick="generateText()">Tạo văn bản hoàn thiện</button>
+    </div>
+    <div id="warnBox" class="warn"></div>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none;">
+    <label class="field-label" style="margin-top:0;">Giao cho & Chủ đề cần chọn</label>
+    <div id="metaOut" class="meta-hint"></div>
+
+    <label class="field-label">Tiêu đề</label>
+    <div id="titleOut" class="out-box"></div>
+
+    <label class="field-label">Nội dung hoàn thiện</label>
+    <div id="bodyOut" class="out-box"></div>
+
+    <div class="btn-row">
+      <button class="btn-copy" onclick="copyPart('titleOut', 'Tiêu đề')">Copy Tiêu đề</button>
+      <button class="btn-copy" onclick="copyPart('topicOnly', 'Chủ đề')">Copy Chủ đề</button>
+      <button class="btn-copy ok" onclick="copyPart('bodyOut', 'Nội dung')">Copy Nội dung</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+  const STUDENTS = [
+    { id: 'NT00124', name: 'Đỗ Trần Anh Dũng', code: 'YC101', topic: 'KHÓA 5 - 24 BUỔI', book: 'Gun Foundation', nextSession: 9 }
+  ];
+
+  const BOOKS = [
+    'Gun Foundation', 'Sách 2', 'Sách 3', 'Sách 4', 'Sách 5', 'Sách 6',
+    'Sách 7', 'Sách 8', 'Sách 9', 'Sách 10', 'Sách 11', 'Sách 12'
+  ];
+
+  const STEPS = [
+    'Đọc nốt', 'Vỡ bài', 'Metro 60', 'Metro 80', 'Metro 100', 'File nhạc', 'Song tấu GV'
+  ];
+
+  let currentTopic = '';
+
+  function renderChips(containerId, name) {
+    const el = document.getElementById(containerId);
+    el.innerHTML = STEPS.map(s =>
+      `<label class="chip"><input type="checkbox" name="${name}" value="${s}"> ${s}</label>`
+    ).join('');
+  }
+
+  function getChecked(name) {
+    return Array.from(document.querySelectorAll(`input[name="${name}"]:checked`)).map(x => x.value);
+  }
+
+  function init() {
+    const sEl = document.getElementById('studentSelect');
+    sEl.innerHTML = STUDENTS.map((s, i) =>
+      `<option value="${i}">${s.id} - ${s.name}</option>`
+    ).join('');
+
+    const bEl = document.getElementById('bookSelect');
+    bEl.innerHTML = BOOKS.map(b => `<option value="${b}">${b}</option>`).join('');
+
+    document.getElementById('studyDate').value = new Date().toISOString().slice(0, 10);
+
+    renderChips('oldSteps', 'old');
+    renderChips('newSteps', 'new');
+    renderChips('homeSteps', 'home');
+
+    sEl.addEventListener('change', syncStudent);
+    syncStudent();
+  }
+
+  function syncStudent() {
+    const s = STUDENTS[document.getElementById('studentSelect').value];
+    document.getElementById('sessionNum').value = s.nextSession;
+    document.getElementById('bookSelect').value = s.book;
+    currentTopic = s.topic;
+    document.getElementById('studentMeta').innerHTML =
+      `<b>Chủ đề:</b> ${s.topic} &nbsp;|&nbsp; <b>Mã cuối:</b> *${s.code}`;
+  }
+
+  function formatDateVN(iso) {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function generateText() {
+    const s = STUDENTS[document.getElementById('studentSelect').value];
+    const session = document.getElementById('sessionNum').value.trim();
+    const dateStr = formatDateVN(document.getElementById('studyDate').value);
+    const book = document.getElementById('bookSelect').value;
+    const reviewOld = document.getElementById('reviewOld').value;
+    const oldPage = document.getElementById('oldPage').value.trim();
+    const oldSteps = getChecked('old').join(', ') || 'Chưa chọn';
+    const newPage = document.getElementById('newPage').value.trim();
+    const hwPage = document.getElementById('hwPage').value.trim();
+    const newSteps = getChecked('new').join(', ') || 'Chưa chọn';
+    const homeSteps = getChecked('home').join(', ') || 'Chưa chọn';
+    const theory = document.getElementById('theoryHome').value.trim();
+    const attitude = document.getElementById('attitude').value;
+    const progress = document.getElementById('progress').value.trim();
+    const goodPoint = document.getElementById('goodPoint').value.trim();
+    const improvePoint = document.getElementById('improvePoint').value.trim();
+
+    const warnings = [];
+    if (!session) warnings.push('Thiếu số buổi');
+    if (!theory) warnings.push('Thiếu ôn lý thuyết về nhà');
+    if (document.getElementById('homeSteps').querySelectorAll('input:checked').length === 0) {
+      warnings.push('Chưa chọn bước luyện tập về nhà');
+    }
+    document.getElementById('warnBox').textContent = warnings.length ? 'Cảnh báo: ' + warnings.join(' | ') : '';
+
+    const title = `BUỔI ${session || '?'} - SÁCH ${book.toUpperCase()}`;
+    const body =
+`Ngày ${dateStr}
+
+* Tại lớp:
+- Ôn bài cũ (tr. ${oldPage || '-'}): ${reviewOld === 'Không' ? 'Không ôn' : oldSteps}
+- Học bài mới (tr. ${newPage || '-'}): ${newSteps}
+- Bài tập / Lý thuyết: Trang ${hwPage || '-'}
+
+* Về nhà (15–30 phút/ngày):
+- Luyện tập bài mới (tr. ${newPage || '-'}): ${homeSteps}
+- Ôn lý thuyết: ${theory || 'Chưa điền'}
+
+* Nhận xét:
+- Thái độ: ${attitude}
+- Nội dung & tiến bộ: ${progress || '-'}
+- Điểm tốt: ${goodPoint || '-'}
+- Cần cải thiện: ${improvePoint || '-'}
+
+*${s.code}`;
+
+    document.getElementById('metaOut').innerHTML =
+      `<b>Giao cho:</b> ${s.id} - ${s.name}<br><b>Chủ đề:</b> ${s.topic}`;
+    document.getElementById('titleOut').textContent = title;
+    document.getElementById('bodyOut').textContent = body;
+    document.getElementById('resultCard').style.display = 'block';
+    document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function copyPart(id, label) {
+    const text = id === 'topicOnly' ? currentTopic : document.getElementById(id).textContent;
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => showToast(`Đã copy ${label}`));
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(`Đã copy ${label}`);
+    }
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 1500);
+  }
+
+  init();
+</script>
+</body>
+</html>
