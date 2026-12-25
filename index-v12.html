@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Form Nhận Xét Piano</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f3f4f6;
+      color: #1f2937;
+      margin: 0;
+      padding: 12px;
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 640px;
+      margin: 0 auto 36px;
+    }
+    header {
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+      color: #fff;
+      padding: 16px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    header p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      opacity: 0.9;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+      border: 1px solid #e5e7eb;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #1e3a8a;
+      margin: 0 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #eef2ff;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 480px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #374151;
+    }
+    select, input[type="text"], input[type="date"], textarea {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      color: #111827;
+      outline: none;
+    }
+    select:focus, input:focus, textarea:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    textarea {
+      resize: vertical;
+      min-height: 68px;
+    }
+    .field { margin-bottom: 10px; }
+    .field:last-child { margin-bottom: 0; }
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      font-size: 13px;
+      font-weight: 500;
+      color: #374151;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip input {
+      margin: 0;
+      accent-color: #2563eb;
+      width: 15px;
+      height: 15px;
+    }
+    .chip:has(input:checked) {
+      background: #eff6ff;
+      border-color: #2563eb;
+      color: #1d4ed8;
+    }
+    .chip-neg:has(input:checked) {
+      background: #fef2f2;
+      border-color: #dc2626;
+      color: #b91c1c;
+    }
+    .sub-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #6b7280;
+      margin: 8px 0 4px;
+    }
+    .draft-box {
+      margin-top: 10px;
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 13px;
+      color: #334155;
+      white-space: pre-wrap;
+    }
+    .draft-box strong {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #64748b;
+      margin-bottom: 3px;
+    }
+    .preview-area {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13.5px;
+      white-space: pre-wrap;
+      color: #0f172a;
+      min-height: 110px;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.05s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: #2563eb;
+      color: #fff;
+    }
+    .btn-secondary {
+      background: #0f766e;
+      color: #fff;
+    }
+    .btn-outline {
+      background: #fff;
+      color: #dc2626;
+      border: 1px solid #fca5a5;
+      width: 100%;
+      margin-top: 8px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Nhận Xét Piano (Google Classroom)</h1>
+      <p>Chọn nhanh, xem trước từng đoạn và copy 1 chạm</p>
+    </header>
+
+    <!-- THÔNG TIN BUỔI HỌC -->
+    <section class="card">
+      <h2 class="card-title">1. Thông tin buổi học</h2>
+      <div class="grid-2">
+        <div class="field">
+          <label for="sessionNum">Buổi số</label>
+          <input type="text" id="sessionNum" inputmode="numeric" placeholder="Ví dụ: 12" />
+        </div>
+        <div class="field">
+          <label for="lessonDate">Ngày học (dd/mm/yyyy)</label>
+          <input type="date" id="lessonDate" />
+        </div>
+      </div>
+      <div class="field" style="margin-top: 8px;">
+        <label for="bookSelect">Giáo trình / Đầu sách</label>
+        <select id="bookSelect"></select>
+      </div>
+    </section>
+
+    <!-- BÀI CŨ -->
+    <section class="card">
+      <h2 class="card-title">2. Bài cũ</h2>
+      <div class="field">
+        <label for="oldSong">Trang / Tên bài cũ (nếu có)</label>
+        <input type="text" id="oldSong" placeholder="Ví dụ: 24 hoặc Trang 24" />
+      </div>
+      <div class="field">
+        <label>Mức độ / Cách luyện đã đạt</label>
+        <div class="chip-group" id="oldChecks">
+          <label class="chip"><input type="checkbox" value="Metronome 60" /> Metronome 60</label>
+          <label class="chip"><input type="checkbox" value="Metronome 80" /> Metronome 80</label>
+          <label class="chip"><input type="checkbox" value="Metronome 100" /> Metronome 100</label>
+          <label class="chip"><input type="checkbox" value="File nhạc" /> File nhạc</label>
+          <label class="chip"><input type="checkbox" value="Song tấu giáo viên" /> Song tấu giáo viên</label>
+        </div>
+      </div>
+      <div class="field">
+        <label for="oldNote">Ghi chú thêm của giáo viên (Bài cũ)</label>
+        <textarea id="oldNote" placeholder="Nhập đoạn văn ngắn nhận xét thêm về bài cũ..."></textarea>
+      </div>
+      <div class="draft-box">
+        <strong>Nháp hiển thị (Bài cũ)</strong>
+        <span id="oldDraft"></span>
+      </div>
+    </section>
+
+    <!-- BÀI MỚI -->
+    <section class="card">
+      <h2 class="card-title">3. Bài mới</h2>
+      <div class="field">
+        <label for="newSong">Trang / Tên bài mới</label>
+        <input type="text" id="newSong" placeholder="Ví dụ: 25-28 hoặc để trống để lấy Bài cũ" />
+      </div>
+      <div class="field">
+        <label>Các bước đã tập</label>
+        <div class="chip-group" id="newChecks">
+          <label class="chip"><input type="checkbox" value="Vỡ bài" /> Đọc nốt / vỡ bài (Vỡ bài)</label>
+          <label class="chip"><input type="checkbox" value="Metronome 60" /> Metronome 60</label>
+          <label class="chip"><input type="checkbox" value="Metronome 80" /> Metronome 80</label>
+          <label class="chip"><input type="checkbox" value="Metronome 100" /> Metronome 100</label>
+          <label class="chip"><input type="checkbox" value="File nhạc" /> File nhạc</label>
+          <label class="chip"><input type="checkbox" value="Song tấu giáo viên" /> Song tấu giáo viên</label>
+        </div>
+      </div>
+      <div class="field">
+        <label for="newNote">Ghi chú thêm của giáo viên (Bài mới)</label>
+        <textarea id="newNote" placeholder="Nhập đoạn văn ngắn nhận xét thêm về bài mới..."></textarea>
+      </div>
+      <div class="draft-box">
+        <strong>Nháp hiển thị (Bài mới)</strong>
+        <span id="newDraft"></span>
+      </div>
+    </section>
+
+    <!-- BÀI TẬP VỀ NHÀ -->
+    <section class="card">
+      <h2 class="card-title">4. Bài tập về nhà</h2>
+      <div class="field">
+        <label>Yêu cầu luyện tập (tự động lấy từ Bài mới; nếu trống sẽ lấy Bài cũ)</label>
+        <div class="chip-group" id="hwChecks">
+          <label class="chip"><input type="checkbox" value="Đọc nốt" /> Đọc nốt</label>
+          <label class="chip"><input type="checkbox" value="Metronome 60" /> Metronome 60</label>
+          <label class="chip"><input type="checkbox" value="Metronome 80" /> Metronome 80</label>
+          <label class="chip"><input type="checkbox" value="Metronome 100" /> Metronome 100</label>
+          <label class="chip"><input type="checkbox" value="File nhạc" /> File nhạc</label>
+          <label class="chip"><input type="checkbox" value="Ôn lại lý thuyết" /> Ôn lại lý thuyết</label>
+        </div>
+      </div>
+      <div class="field">
+        <label for="hwNote">Dặn dò thêm (nếu có)</label>
+        <textarea id="hwNote" placeholder="Ví dụ: Con xem trước bài mới nhé"></textarea>
+      </div>
+      <div class="draft-box">
+        <strong>Nháp hiển thị (Về nhà)</strong>
+        <span id="hwDraft"></span>
+      </div>
+    </section>
+
+    <!-- THÁI ĐỘ & NỘI DUNG -->
+    <section class="card">
+      <h2 class="card-title">5. Đánh giá buổi học</h2>
+      <div class="field">
+        <label>Thái độ học</label>
+        <div class="sub-label">Tích cực</div>
+        <div class="chip-group" id="attPosChecks">
+          <label class="chip"><input type="checkbox" value="Ngoan" /> Ngoan</label>
+          <label class="chip"><input type="checkbox" value="Chăm chỉ" /> Chăm chỉ</label>
+          <label class="chip"><input type="checkbox" value="Tập trung" /> Tập trung</label>
+          <label class="chip"><input type="checkbox" value="Tích cực tập bài" /> Tích cực tập bài</label>
+        </div>
+        <div class="sub-label">Cần lưu ý</div>
+        <div class="chip-group" id="attNegChecks">
+          <label class="chip chip-neg"><input type="checkbox" value="Chưa ngoan" /> Chưa ngoan</label>
+          <label class="chip chip-neg"><input type="checkbox" value="Chưa tập trung" /> Chưa tập trung</label>
+          <label class="chip chip-neg"><input type="checkbox" value="Dễ nản lúc tập bài" /> Dễ nản lúc tập bài</label>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top: 10px;">
+        <label for="todayContent">Nội dung hôm nay học</label>
+        <textarea id="todayContent" placeholder="Ví dụ: Ngốc nghếch"></textarea>
+      </div>
+      <div class="field">
+        <label for="progressPoint">Điểm tiến bộ (tùy chọn)</label>
+        <textarea id="progressPoint" placeholder="Ví dụ: xinh zai"></textarea>
+      </div>
+      <div class="field">
+        <label for="improvePoint">Điểm cần cải thiện</label>
+        <textarea id="improvePoint" placeholder="Ví dụ: nghèo"></textarea>
+      </div>
+      <div class="field">
+        <label for="teacherCode">Mã giáo viên</label>
+        <select id="teacherCode"></select>
+      </div>
+    </section>
+
+    <!-- XEM TRƯỚC & COPY -->
+    <section class="card">
+      <h2 class="card-title">6. Xem trước & Copy dán Classroom</h2>
+      <div class="field">
+        <label>Tiêu đề bài đăng</label>
+        <div class="preview-area" id="previewTitle" style="min-height: 44px; font-weight: 600;"></div>
+      </div>
+      <div class="field">
+        <label>Nội dung nhận xét đầy đủ</label>
+        <div class="preview-area" id="previewBody"></div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="copyTitleBtn">Copy Tiêu đề</button>
+        <button type="button" class="btn btn-secondary" id="copyBodyBtn">Copy Nội dung</button>
+      </div>
+      <button type="button" class="btn btn-outline" id="resetBtn">Xóa hết để nhập buổi mới</button>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">Đã copy!</div>
+
+  <script>
+    const BOOKS = [
+      "Chiếp Chiếp",
+      "Khuông nhạc màu 1",
+      "Khuông nhạc màu 2",
+      "Khuông nhạc màu 3",
+      "Khuông nhạc màu 4",
+      "Khuông nhạc màu 5",
+      "John Thompson's 1",
+      "John Thompson's 2",
+      "Gun Gun 1",
+      "Gun Gun 2",
+      "Gun Gun 3",
+      "Gun Gun Foundation",
+      "Czerny 1",
+      "Czerny 2",
+      "Czerny 3"
+    ];
+
+    const TEACHER_CODES = [
+      "HT06", "HD19", "HN52", "TV58",
+      "KP71", "NH81", "TT82", "ĐT84",
+      "KL85", "LT95", "PM96", "AT99"
+    ];
+
+    const FIXED_FOOTER_NOTE = "*Lưu ý: Mỗi ngày cần luyện đàn ít nhất 10-15p để có thể đạt được hiệu quả tốt nhất trong khóa học";
+
+    const $ = (id) => document.getElementById(id);
+
+    function initSelect(selectId, items, placeholder) {
+      const el = $(selectId);
+      el.innerHTML = `<option value="">${placeholder}</option>` +
+        items.map((item) => `<option value="${item}">${item}</option>`).join("");
+    }
+
+    function setTodayDate() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      $("lessonDate").value = `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatDateDDMMYYYY(isoDate) {
+      if (!isoDate) return "";
+      const [yyyy, mm, dd] = isoDate.split("-");
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
+    function formatPageLabel(val) {
+      const v = (val || "").trim();
+      if (!v) return "";
+      if (/^trang\s+/i.test(v)) {
+        return v;
+      }
+      return `Trang ${v}`;
+    }
+
+    function formatBookTitle(book) {
+      const b = (book || "").trim();
+      if (!b) return "";
+      if (/^chiếp chiếp$/i.test(b)) return "Chiếp Chiếp";
+      if (/^khuông nhạc màu(\s+\d+)?$/i.test(b)) {
+        const match = b.match(/\d+/);
+        return match ? `Khuông nhạc màu ${match[0]}` : "Khuông nhạc màu";
+      }
+      if (/^gun gun foundation$/i.test(b)) return "Gun Gun Foundation";
+      if (/^gun gun(\s+\d+)?$/i.test(b)) {
+        const match = b.match(/\d+/);
+        return match ? `Gun Gun ${match[0]}` : "Gun Gun";
+      }
+      if (/^czerny(\s+\d+)?$/i.test(b)) {
+        const match = b.match(/\d+/);
+        return match ? `Czerny ${match[0]}` : "Czerny";
+      }
+      if (/^john thompson'?s(\s+\d+)?$/i.test(b)) {
+        const match = b.match(/\d+/);
+        return match ? `John Thompson's ${match[0]}` : "John Thompson's";
+      }
+      return b;
+    }
+
+    function getCheckedValues(containerId) {
+      return Array.from($(containerId).querySelectorAll('input[type="checkbox"]:checked'))
+        .map((cb) => cb.value);
+    }
+
+    function lowercaseFirst(str) {
+      if (!str) return "";
+      return str.charAt(0).toLowerCase() + str.slice(1);
+    }
+
+    function formatNoteLines(note) {
+      if (!note) return "";
+      return note
+        .split(/\r?\n/)
+        .map((line) => line.trim().replace(/^[-•]\s*/, ""))
+        .filter(Boolean)
+        .map((line) => `- ${uppercaseFirst(line)}`)
+        .join("\n");
+    }
+
+    function uppercaseFirst(str) {
+      if (!str) return "";
+      return str.charAt(0).toUpperCase() + str.slice(1);
+    }
+
+    function joinListNatural(arr) {
+      if (!arr.length) return "";
+      if (arr.length === 1) return arr[0];
+      const copy = [...arr];
+      const last = copy.pop();
+      return `${copy.join(", ")} và ${last}`;
+    }
+
+    function joinAttitudesWithBut(posItems, negItems) {
+      const posFormatted = posItems.map((item) => lowercaseFirst(item));
+      const negFormatted = negItems.map((item) => lowercaseFirst(item));
+
+      if (posFormatted.length && negFormatted.length) {
+        return `${joinListNatural(posFormatted)} nhưng ${joinListNatural(negFormatted)}`;
+      }
+      if (posFormatted.length) return joinListNatural(posFormatted);
+      return joinListNatural(negFormatted);
+    }
+
+    function formatMetronomeGhep(item) {
+      if (/^metronome\s+(60|80|100)$/i.test(item)) {
+        return `ghép ${item}`;
+      }
+      return item;
+    }
+
+    function formatHwCheckItem(item) {
+      if (/^ôn lại lý thuyết$/i.test(item)) {
+        return "Ôn lại phần lý thuyết";
+      }
+      return formatMetronomeGhep(item);
+    }
+
+    function buildOldSection({ song, checks, note, book, hasNewLesson }) {
+      const pageStr = formatPageLabel(song);
+      const bookFormatted = formatBookTitle(book);
+      const bookPrefix = bookFormatted ? `sách ${bookFormatted}` : "";
+      let head = "";
+
+      if (bookPrefix && pageStr) {
+        head = `${bookPrefix} ${pageStr.toLowerCase()}`;
+      } else if (pageStr) {
+        head = pageStr;
+      } else if (bookPrefix) {
+        head = bookPrefix;
+      }
+
+      const statusText = hasNewLesson ? "Đã hoàn thành" : "Đang luyện tập";
+      if (checks.length) {
+        head = head ? `${head} - ${statusText} với ${joinListNatural(checks)}` : `${statusText} với ${joinListNatural(checks)}`;
+      } else if (head) {
+        head = `${head} - ${statusText}`;
+      }
+
+      let out = head;
+      const formattedNote = formatNoteLines(note);
+      if (formattedNote) out = out ? `${out}\n${formattedNote}` : formattedNote;
+      return out;
+    }
+
+    function buildNewSection({ song, checks, note, book }) {
+      const pageStr = formatPageLabel(song);
+      if (!pageStr) return "";
+      const bookFormatted = formatBookTitle(book);
+      const bookPrefix = bookFormatted ? `sách ${bookFormatted}` : "";
+      let head = bookPrefix ? `${bookPrefix} ${pageStr.toLowerCase()}` : pageStr;
+
+      const formattedChecks = checks.map((c) => {
+        if (/^song tấu giáo viên$/i.test(c)) return "Song tấu cùng giáo viên";
+        return formatMetronomeGhep(c);
+      });
+
+      if (formattedChecks.length >= 2) {
+        const lastItem = formattedChecks[formattedChecks.length - 1];
+        const prevItems = formattedChecks.slice(0, -1).map((c) => lowercaseFirst(c));
+        head = `${head} - Đã hoàn thành ${joinListNatural(prevItems)} và đang luyện tập ${lastItem}`;
+      } else if (formattedChecks.length === 1) {
+        const onlyItem = lowercaseFirst(formattedChecks[0]);
+        if (/^vỡ bài$/i.test(formattedChecks[0])) {
+          head = `${head} - đang luyện tập ${onlyItem}`;
+        } else {
+          head = `${head} - Đã hoàn thành ${onlyItem}`;
+        }
+      } else {
+        head = `${head} - đang luyện tập`;
+      }
+
+      let out = head;
+      const formattedNote = formatNoteLines(note);
+      if (formattedNote) out = out ? `${out}\n${formattedNote}` : formattedNote;
+      return out;
+    }
+
+    function buildHwSection({ newSong, oldSong, checks, note, book }) {
+      const targetSong = (newSong || "").trim() ? newSong : oldSong;
+      const pageStr = formatPageLabel(targetSong);
+      const bookFormatted = formatBookTitle(book);
+      const bookPrefix = bookFormatted ? `sách ${bookFormatted}` : "";
+      let targetLabel = "";
+
+      if (bookPrefix && pageStr) {
+        targetLabel = `${bookPrefix} ${pageStr.toLowerCase()}`;
+      } else if (pageStr) {
+        targetLabel = pageStr.toLowerCase();
+      } else if (bookPrefix) {
+        targetLabel = bookPrefix;
+      }
+
+      const formattedChecks = checks.map(formatHwCheckItem);
+      let head = "";
+      if (targetLabel && formattedChecks.length) {
+        head = `Luyện tập ${targetLabel} với ${joinListNatural(formattedChecks)}`;
+      } else if (targetLabel) {
+        head = `Luyện tập ${targetLabel}`;
+      } else if (formattedChecks.length) {
+        head = `Luyện tập với ${joinListNatural(formattedChecks)}`;
+      }
+
+      let out = head;
+      const formattedNote = formatNoteLines(note);
+      if (formattedNote) out = out ? `${out}\n${formattedNote}` : formattedNote;
+      return out;
+    }
+
+    function buildGeneralComment({ attPos, attNeg, todayContent, progressPoint, improvePoint }) {
+      const sentences = [];
+      const attitudePhrase = joinAttitudesWithBut(attPos, attNeg);
+      if (attitudePhrase) {
+        sentences.push(`Hôm nay con tập bài ${attitudePhrase}.`);
+      }
+
+      const mainParts = [];
+      if (todayContent) mainParts.push(uppercaseFirst(todayContent.replace(/[.]+$/, "")));
+      if (progressPoint) mainParts.push(progressPoint.replace(/[.]+$/, ""));
+
+      const cleanImprove = improvePoint ? improvePoint.replace(/[.]+$/, "") : "";
+
+      if (mainParts.length && cleanImprove) {
+        sentences.push(`${mainParts.join(". ")} nhưng ${lowercaseFirst(cleanImprove)}`);
+      } else if (mainParts.length) {
+        sentences.push(mainParts.join(". "));
+      } else if (cleanImprove) {
+        sentences.push(uppercaseFirst(cleanImprove));
+      }
+
+      return sentences.join(" ");
+    }
+
+    function updatePreviews() {
+      const sessionNum = $("sessionNum").value.trim();
+      const dateStr = formatDateDDMMYYYY($("lessonDate").value);
+      const book = $("bookSelect").value;
+
+      const oldSong = $("oldSong").value.trim();
+      const oldChecks = getCheckedValues("oldChecks");
+      const oldNote = $("oldNote").value.trim();
+
+      const newSong = $("newSong").value.trim();
+      const newChecks = getCheckedValues("newChecks");
+      const newNote = $("newNote").value.trim();
+
+      const hasNewLesson = Boolean(newSong);
+
+      const oldText = buildOldSection({ song: oldSong, checks: oldChecks, note: oldNote, book, hasNewLesson });
+      $("oldDraft").textContent = oldText || "(Chưa chọn/nhập)";
+
+      const newText = buildNewSection({ song: newSong, checks: newChecks, note: newNote, book });
+      $("newDraft").textContent = newText || "(Chưa chọn/nhập)";
+
+      const hwChecks = getCheckedValues("hwChecks");
+      const hwNote = $("hwNote").value.trim();
+      const hwText = buildHwSection({ newSong, oldSong, checks: hwChecks, note: hwNote, book });
+      $("hwDraft").textContent = hwText || "(Chưa chọn/nhập)";
+
+      const attPos = getCheckedValues("attPosChecks");
+      const attNeg = getCheckedValues("attNegChecks");
+
+      const todayContent = $("todayContent").value.trim();
+      const progressPoint = $("progressPoint").value.trim();
+      const improvePoint = $("improvePoint").value.trim();
+      const teacherCode = $("teacherCode").value;
+
+      // 1. Tiêu đề: IN HOA, không ngày tháng
+      const titleParts = [];
+      if (sessionNum) titleParts.push(`BUỔI ${sessionNum}`.toUpperCase());
+      if (book) titleParts.push(`SÁCH ${book}`.toUpperCase());
+      $("previewTitle").textContent = titleParts.join(" - ") || "(Chưa nhập thông tin buổi học)";
+
+      // 2. Nội dung theo mẫu mới
+      const blocks = [];
+
+      // Block 1: 📅Ngày dd/mm/yyyy
+      if (dateStr) {
+        blocks.push({
+          html: `<strong>📅Ngày ${dateStr}</strong>`,
+          text: `📅Ngày ${dateStr}`
+        });
+      }
+
+      // Block 2: *Tập bài ở trên lớp:
+      if (oldText || newText) {
+        const classLinesHtml = [`*Tập bài ở trên lớp:`];
+        const classLinesText = [`*Tập bài ở trên lớp:`];
+        if (oldText) {
+          classLinesHtml.push(`- Ôn tập bài cũ ${escapeHtml(oldText)}`);
+          classLinesText.push(`- Ôn tập bài cũ ${oldText}`);
+        }
+        if (newText) {
+          classLinesHtml.push(`- Học bài mới ${escapeHtml(newText)}`);
+          classLinesText.push(`- Học bài mới ${newText}`);
+        }
+        blocks.push({
+          html: classLinesHtml.join("\n"),
+          text: classLinesText.join("\n")
+        });
+      }
+
+      // Block 3: *Bài tập về nhà
+      if (hwChecks.length || hwNote || newSong || oldSong) {
+        const hwBlock = `*Bài tập về nhà\n- Bài tập về nhà: ${hwText}`;
+        blocks.push({
+          html: escapeHtml(hwBlock),
+          text: hwBlock
+        });
+      }
+
+      // Block 4: *Nhận xét chung của con trong buổi
+      const generalComment = buildGeneralComment({
+        attPos,
+        attNeg,
+        todayContent,
+        progressPoint,
+        improvePoint
+      });
+      if (generalComment) {
+        const commentBlock = `*Nhận xét chung của con trong buổi\n${generalComment}`;
+        blocks.push({
+          html: escapeHtml(commentBlock),
+          text: commentBlock
+        });
+      }
+
+      // Block 5: *Lưu ý cố định + Mã giáo viên
+      const footerLines = [FIXED_FOOTER_NOTE];
+      if (teacherCode) {
+        footerLines.push(teacherCode);
+      }
+      const footerText = footerLines.join("\n");
+      blocks.push({
+        html: escapeHtml(footerText),
+        text: footerText
+      });
+
+      if (blocks.length) {
+        $("previewBody").innerHTML = blocks.map(b => b.html).join("\n\n");
+        $("previewBody").dataset.plainText = blocks.map(b => b.text).join("\n\n");
+      } else {
+        $("previewBody").textContent = "(Hãy điền thông tin ở trên để xem trước nội dung)";
+        $("previewBody").dataset.plainText = "";
+      }
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 1800);
+    }
+
+    async function copyText(text, label) {
+      if (!text) {
+        showToast("Chưa có nội dung để copy!");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`Đã copy ${label}!`);
+      } catch (err) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast(`Đã copy ${label}!`);
+      }
+    }
+
+    function resetForm() {
+      if (!confirm("Xóa toàn bộ nội dung đang nhập để tạo buổi mới?")) return;
+      $("sessionNum").value = "";
+      $("bookSelect").value = "";
+      $("oldSong").value = "";
+      $("oldNote").value = "";
+      $("newSong").value = "";
+      $("newNote").value = "";
+      $("hwNote").value = "";
+      $("todayContent").value = "";
+      $("progressPoint").value = "";
+      $("improvePoint").value = "";
+      $("teacherCode").value = "";
+      document.querySelectorAll('input[type="checkbox"]').forEach((cb) => (cb.checked = false));
+      setTodayDate();
+      updatePreviews();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // Init
+    initSelect("bookSelect", BOOKS, "-- Chọn giáo trình --");
+    initSelect("teacherCode", TEACHER_CODES, "-- Chọn mã GV --");
+    setTodayDate();
+
+    document.querySelectorAll("input, select, textarea").forEach((el) => {
+      el.addEventListener("input", updatePreviews);
+      el.addEventListener("change", updatePreviews);
+    });
+
+    $("copyTitleBtn").addEventListener("click", () => copyText($("previewTitle").textContent, "Tiêu đề"));
+    $("copyBodyBtn").addEventListener("click", () => copyText($("previewBody").dataset.plainText || "", "Nội dung"));
+    $("resetBtn").addEventListener("click", resetForm);
+
+    updatePreviews();
+  </script>
+</body>
+</html>
