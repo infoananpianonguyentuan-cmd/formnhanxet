@@ -189,6 +189,27 @@
       width: 100%;
       margin-top: 8px;
     }
+    .classroom-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    @media (max-width: 520px) {
+      .classroom-controls { grid-template-columns: 1fr; }
+    }
+    .classroom-box {
+      margin-top: 10px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: #0f172a;
+    }
+    .classroom-box ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
     .toast {
       position: fixed;
       bottom: 20px;
@@ -367,6 +388,21 @@
         <button type="button" class="btn btn-secondary" id="copyBodyBtn">Copy Nội dung</button>
       </div>
       <button type="button" class="btn btn-outline" id="resetBtn">Xóa hết để nhập buổi mới</button>
+    </section>
+
+    <!-- TÍCH HỢP GOOGLE CLASSROOM & FILE NHẠC -->
+    <section class="card" id="classroom-panel">
+      <h2 class="card-title">7. Tạo bản nháp Google Classroom + File nhạc</h2>
+      <div class="classroom-controls">
+        <button type="button" class="btn btn-primary" id="btn-auth">1. Đăng nhập Google</button>
+        <select id="course-select">
+          <option value="">-- Chọn lớp Classroom --</option>
+        </select>
+        <button type="button" class="btn btn-secondary" id="btn-preview">2. Khớp file nhạc theo trang</button>
+        <button type="button" class="btn btn-primary" id="btn-draft">3. Tạo bản nháp Classroom</button>
+      </div>
+      <div class="classroom-box" id="matched-files">Chưa khớp file nhạc.</div>
+      <div class="classroom-box" id="draft-status">Trạng thái: Chờ thao tác.</div>
     </section>
   </div>
 
@@ -661,16 +697,13 @@
       const improvePoint = $("improvePoint").value.trim();
       const teacherCode = $("teacherCode").value;
 
-      // 1. Tiêu đề: IN HOA, không ngày tháng
       const titleParts = [];
       if (sessionNum) titleParts.push(`BUỔI ${sessionNum}`.toUpperCase());
       if (book) titleParts.push(`SÁCH ${book}`.toUpperCase());
       $("previewTitle").textContent = titleParts.join(" - ") || "(Chưa nhập thông tin buổi học)";
 
-      // 2. Nội dung theo mẫu mới
       const blocks = [];
 
-      // Block 1: 📅Ngày dd/mm/yyyy
       if (dateStr) {
         blocks.push({
           html: `<strong>📅Ngày ${dateStr}</strong>`,
@@ -678,7 +711,6 @@
         });
       }
 
-      // Block 2: *Tập bài ở trên lớp:
       if (oldText || newText) {
         const classLinesHtml = [`*Tập bài ở trên lớp:`];
         const classLinesText = [`*Tập bài ở trên lớp:`];
@@ -696,7 +728,6 @@
         });
       }
 
-      // Block 3: *Bài tập về nhà
       if (hwChecks.length || hwNote || newSong || oldSong) {
         const hwBlock = `*Bài tập về nhà\n- Bài tập về nhà: ${hwText}`;
         blocks.push({
@@ -705,7 +736,6 @@
         });
       }
 
-      // Block 4: *Nhận xét chung của con trong buổi
       const generalComment = buildGeneralComment({
         attPos,
         attNeg,
@@ -721,7 +751,6 @@
         });
       }
 
-      // Block 5: *Lưu ý cố định + Mã giáo viên
       const footerLines = [FIXED_FOOTER_NOTE];
       if (teacherCode) {
         footerLines.push(teacherCode);
@@ -808,6 +837,216 @@
     $("resetBtn").addEventListener("click", resetForm);
 
     updatePreviews();
+  </script>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script>
+    const FORM_CONFIG = {
+      CLIENT_ID: "994033073944-qj8c7fi9j2b7dl25atbq5e2ak8647e3a.apps.googleusercontent.com",
+      INDEX_URL: "./drive_index.json",
+      MAX_FILES: 8,
+      SCOPES: [
+        "https://www.googleapis.com/auth/classroom.courses.readonly",
+        "https://www.googleapis.com/auth/classroom.rosters.readonly",
+        "https://www.googleapis.com/auth/classroom.coursework.students",
+        "https://www.googleapis.com/auth/drive.file"
+      ].join(" ")
+    };
+
+    let accessToken = null;
+    let driveIndex = [];
+    let currentMatchedFiles = [];
+
+    function isIgnoredTrack(item) {
+      const name = String(item.name || "").trim();
+      return /^\(?\s*BỎ\s*\)?/i.test(name) || /\(\s*BỎ\s*\)/i.test(name);
+    }
+
+    function getVariantLabel(item) {
+      const v = String(item.variant || "").toLowerCase();
+      const name = String(item.name || "").toLowerCase();
+      if (v === "slow" || /\b(slow|practice)\b/.test(name)) return "Chậm";
+      if (v === "fast" || /\b(fast|perf)\b/.test(name)) return "Nhanh";
+      return "Gốc / Nhanh";
+    }
+
+    async function ensureIndexLoaded() {
+      if (driveIndex.length) return driveIndex;
+      const res = await fetch(FORM_CONFIG.INDEX_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error(`Không tải được drive_index.json (${res.status})`);
+      const raw = await res.json();
+      driveIndex = (Array.isArray(raw) ? raw : []).filter(x => x.id && !isIgnoredTrack(x));
+      return driveIndex;
+    }
+
+    function extractPagesFromText(text) {
+      const matches = String(text || "").match(/\bP\d+\b/gi) || [];
+      return [...new Set(matches.map(m => m.toUpperCase()))];
+    }
+
+    function getFormPayload() {
+      const book = document.getElementById("bookSelect")?.value || "";
+      const newSong = document.getElementById("newSong")?.value || "";
+      const oldSong = document.getElementById("oldSong")?.value || "";
+      const title = (document.getElementById("previewTitle")?.textContent || "").trim() || "Nhận xét & file luyện tập";
+      const bodyEl = document.getElementById("previewBody");
+      const description = (bodyEl?.dataset?.plainText || bodyEl?.textContent || "").trim();
+
+      const rawPages = [
+        ...extractPagesFromText(newSong),
+        ...extractPagesFromText(oldSong),
+        ...extractPagesFromText(title + " " + description)
+      ];
+      return { book, pages: [...new Set(rawPages)], title, description };
+    }
+
+    function matchFilesForLesson({ book, pages }) {
+      const pageList = (pages || []).map(p => String(p).trim().toUpperCase()).filter(Boolean);
+      const bookKey = String(book || "").trim().toLowerCase();
+      const picked = [];
+      const seen = new Set();
+
+      for (const page of pageList) {
+        const group = driveIndex.filter(item => {
+          const itemBook = String(item.book || "").toLowerCase();
+          const okBook = !bookKey || itemBook.includes(bookKey) || bookKey.includes(itemBook.replace(/\s*piano$/i, "").trim());
+          return okBook && String(item.page || "").toUpperCase() === page;
+        });
+        group.sort((a, b) => getVariantLabel(a).localeCompare(getVariantLabel(b), "vi"));
+
+        for (const f of group) {
+          if (seen.has(f.id)) continue;
+          seen.add(f.id);
+          picked.push({ ...f, variantLabel: getVariantLabel(f) });
+          if (picked.length >= FORM_CONFIG.MAX_FILES) return picked;
+        }
+      }
+      return picked;
+    }
+
+    function requestToken() {
+      return new Promise((resolve, reject) => {
+        if (!FORM_CONFIG.CLIENT_ID || FORM_CONFIG.CLIENT_ID.startsWith("DAN_CLIENT_ID_CUA_BAN")) {
+          return reject(new Error("Bạn chưa thay CLIENT_ID thật trong mã nguồn."));
+        }
+        if (!window.google?.accounts?.oauth2) {
+          return reject(new Error("Chưa tải xong Google Identity Services. Hãy tải lại trang."));
+        }
+        const client = google.accounts.oauth2.initTokenClient({
+          client_id: FORM_CONFIG.CLIENT_ID,
+          scope: FORM_CONFIG.SCOPES,
+          callback: (resp) => {
+            if (resp.error) return reject(resp);
+            accessToken = resp.access_token;
+            resolve(accessToken);
+          }
+        });
+        client.requestAccessToken({ prompt: accessToken ? "" : "consent" });
+      });
+    }
+
+    async function loadCourses() {
+      const token = accessToken || await requestToken();
+      const res = await fetch("https://classroom.googleapis.com/v1/courses?courseStates=ACTIVE", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      const data = await res.json();
+      const select = document.getElementById("course-select");
+      select.innerHTML = '<option value="">-- Chọn lớp Classroom --</option>';
+      for (const c of (data.courses || [])) {
+        const opt = document.createElement("option");
+        opt.value = c.id;
+        opt.textContent = c.name;
+        select.appendChild(opt);
+      }
+    }
+
+    function renderMatchedFiles(files) {
+      const box = document.getElementById("matched-files");
+      if (!files.length) {
+        box.textContent = "Không tìm thấy file nhạc khớp (hoặc đã bị lọc do có BỎ).";
+        return;
+      }
+      box.innerHTML = "<strong>File sẽ đính kèm (" + files.length + "):</strong><ul>" +
+        files.map(f => `<li>[${escapeHtml(f.variantLabel)}] ${escapeHtml(f.page || "")} — ${escapeHtml(f.name)}</li>`).join("") +
+        "</ul>";
+    }
+
+    document.getElementById("btn-auth")?.addEventListener("click", async () => {
+      const status = document.getElementById("draft-status");
+      try {
+        status.textContent = "Trạng thái: Đang xác thực...";
+        await requestToken();
+        await loadCourses();
+        status.textContent = "Trạng thái: Đã đăng nhập và tải danh sách lớp.";
+      } catch (e) {
+        status.textContent = "Lỗi đăng nhập: " + (e.message || JSON.stringify(e));
+      }
+    });
+
+    document.getElementById("btn-preview")?.addEventListener("click", async () => {
+      const status = document.getElementById("draft-status");
+      try {
+        await ensureIndexLoaded();
+        const payload = getFormPayload();
+        currentMatchedFiles = matchFilesForLesson(payload);
+        renderMatchedFiles(currentMatchedFiles);
+        status.textContent = payload.pages.length
+          ? `Trạng thái: Đã bắt trang ${payload.pages.join(", ")}.`
+          : "Trạng thái: Chưa thấy mã trang dạng P52, P53... trong ô bài học/nhận xét.";
+      } catch (e) {
+        status.textContent = "Lỗi khớp file: " + e.message;
+      }
+    });
+
+    document.getElementById("btn-draft")?.addEventListener("click", async () => {
+      const status = document.getElementById("draft-status");
+      const courseId = document.getElementById("course-select")?.value;
+      if (!courseId) {
+        status.textContent = "Trạng thái: Vui lòng chọn lớp Classroom trước.";
+        return;
+      }
+      try {
+        status.textContent = "Trạng thái: Đang tạo bản nháp...";
+        await ensureIndexLoaded();
+        const payload = getFormPayload();
+        if (!currentMatchedFiles.length) {
+          currentMatchedFiles = matchFilesForLesson(payload);
+          renderMatchedFiles(currentMatchedFiles);
+        }
+        const token = accessToken || await requestToken();
+        const materials = currentMatchedFiles.map(f => ({
+          driveFile: {
+            driveFile: { id: f.id, title: f.name },
+            shareMode: "VIEW"
+          }
+        }));
+
+        const res = await fetch(
+          `https://classroom.googleapis.com/v1/courses/${encodeURIComponent(courseId)}/courseWork`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              title: payload.title,
+              description: payload.description,
+              workType: "ASSIGNMENT",
+              state: "DRAFT",
+              materials
+            })
+          }
+        );
+        if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+        const created = await res.json();
+        status.innerHTML = `Đã tạo bản nháp thành công. <a href="${created.alternateLink}" target="_blank" rel="noopener">Mở trên Classroom</a>`;
+      } catch (e) {
+        status.textContent = "Lỗi tạo bản nháp: " + e.message;
+      }
+    });
   </script>
 </body>
 </html>
