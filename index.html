@@ -287,7 +287,7 @@
       <h2 class="card-title">3. Bài mới</h2>
       <div class="field">
         <label for="newSong">Trang / Tên bài mới</label>
-        <input type="text" id="newSong" placeholder="Ví dụ: 25-28 hoặc để trống để lấy Bài cũ" />
+        <input type="text" id="newSong" placeholder="Ví dụ: 9-17 hoặc để trống để lấy Bài cũ" />
       </div>
       <div class="field">
         <label>Các bước đã tập</label>
@@ -790,8 +790,8 @@
     const FORM_CONFIG = {
       CLIENT_ID: "994033073944-qj8c7fi9j2b7dl25atbq5e2ak8647e3a.apps.googleusercontent.com",
       INDEX_URL: "./drive_index.json",
-      MAX_FILES: 30,
-      RANGE_TAIL_BUFFER: 1,
+      MAX_FILES: 20, // Giới hạn cứng của Google Classroom API (tối đa 20 materials)
+      RANGE_TAIL_BUFFER: 1, // 9-17 -> bung P9..P18; trang không có file tự bỏ qua
       SCOPES: [
         "https://www.googleapis.com/auth/classroom.courses.readonly",
         "https://www.googleapis.com/auth/classroom.rosters.readonly",
@@ -809,11 +809,18 @@
       return /^\(?\s*BỎ\s*\)?/i.test(name) || /\(\s*BỎ\s*\)/i.test(name);
     }
 
-    function getVariantLabel(item) {
+    function getVariantRank(item) {
       const v = String(item.variant || "").toLowerCase();
       const name = String(item.name || "").toLowerCase();
-      if (v === "slow" || /\b(slow|practice)\b/.test(name)) return "Chậm";
-      if (v === "fast" || /\b(fast|perf)\b/.test(name)) return "Nhanh";
+      if (v === "slow" || /\b(slow|practice)\b/.test(name)) return 1;
+      if (v === "fast" || /\b(fast|perf)\b/.test(name)) return 2;
+      return 3;
+    }
+
+    function getVariantLabel(item) {
+      const rank = getVariantRank(item);
+      if (rank === 1) return "Chậm";
+      if (rank === 2) return "Nhanh";
       return "Gốc / Nhanh";
     }
 
@@ -854,6 +861,82 @@
       return [...pages];
     }
 
+    function normalizeBookTokens(book) {
+      const s = String(book || "").toLowerCase().trim();
+      if (!s) return { codes: [], keywords: [] };
+
+      const codes = new Set();
+      const keywords = new Set();
+
+      const knm = s.match(/khuông nhạc màu\s*(\d+)/);
+      if (knm) {
+        codes.add(`knm${knm[1]}`);
+        codes.add(`knm ${knm[1]}`);
+        keywords.add(`khuông nhạc màu ${knm[1]}`);
+      }
+
+      const gg = s.match(/gun\s*gun\s*(\d+)/);
+      if (gg) {
+        codes.add(`gg${gg[1]}`);
+        codes.add(`gun gun ${gg[1]}`);
+      }
+      if (/gun\s*gun\s*foundation/.test(s)) {
+        codes.add("foundation");
+        codes.add("ggf");
+      }
+
+      const jt = s.match(/john\s*thompson'?s?\s*(\d+)/);
+      if (jt) {
+        codes.add(`jt${jt[1]}`);
+        codes.add(`thompson ${jt[1]}`);
+      }
+
+      const cz = s.match(/czerny\s*(\d+)/);
+      if (cz) {
+        codes.add(`cz${cz[1]}`);
+        codes.add(`czerny ${cz[1]}`);
+      }
+
+      if (/chiếp\s*chiếp/.test(s)) {
+        codes.add("cc");
+        keywords.add("chiếp chiếp");
+      }
+
+      return { codes: [...codes], keywords: [...keywords] };
+    }
+
+    function itemMatchesBook(item, selectedBook) {
+      const book = String(selectedBook || "").trim();
+      if (!book) return true;
+
+      const itemBook = String(item.book || "").toLowerCase();
+      const itemName = String(item.name || "").toLowerCase();
+      const itemPath = String(item.path || item.folder || "").toLowerCase();
+      const haystack = `${itemBook} ${itemPath} ${itemName}`;
+
+      const { codes, keywords } = normalizeBookTokens(book);
+
+      const allKnownCodes = [
+        "knm1", "knm2", "knm3", "knm4", "knm5",
+        "gg1", "gg2", "gg3", "jt1", "jt2", "cz1", "cz2", "cz3"
+      ];
+      const fileHasOtherBookCode = allKnownCodes.some(
+        code => new RegExp(`\\b${code}\\b`, "i").test(haystack) && !codes.includes(code)
+      );
+      if (codes.length && fileHasOtherBookCode) return false;
+
+      if (codes.some(c => haystack.includes(c)) || keywords.some(k => haystack.includes(k))) {
+        return true;
+      }
+
+      const bookLower = book.toLowerCase();
+      if (itemBook && (itemBook.includes(bookLower) || bookLower.includes(itemBook.replace(/\s*piano$/i, "").trim()))) {
+        return true;
+      }
+
+      return false;
+    }
+
     function getFormPayload() {
       const book = document.getElementById("bookSelect")?.value || "";
       const newSong = document.getElementById("newSong")?.value || "";
@@ -872,17 +955,20 @@
 
     function matchFilesForLesson({ book, pages }) {
       const pageList = (pages || []).map(p => String(p).trim().toUpperCase()).filter(Boolean);
-      const bookKey = String(book || "").trim().toLowerCase();
       const picked = [];
       const seen = new Set();
 
       for (const page of pageList) {
         const group = driveIndex.filter(item => {
-          const itemBook = String(item.book || "").toLowerCase();
-          const okBook = !bookKey || itemBook.includes(bookKey) || bookKey.includes(itemBook.replace(/\s*piano$/i, "").trim());
-          return okBook && String(item.page || "").toUpperCase() === page;
+          const samePage = String(item.page || "").toUpperCase() === page;
+          return samePage && itemMatchesBook(item, book);
         });
-        group.sort((a, b) => getVariantLabel(a).localeCompare(getVariantLabel(b), "vi"));
+
+        group.sort((a, b) => {
+          const rankDiff = getVariantRank(a) - getVariantRank(b);
+          if (rankDiff !== 0) return rankDiff;
+          return String(a.name || "").localeCompare(String(b.name || ""), "vi");
+        });
 
         for (const f of group) {
           if (seen.has(f.id)) continue;
@@ -932,10 +1018,13 @@
     function renderMatchedFiles(files) {
       const box = document.getElementById("matched-files");
       if (!files.length) {
-        box.textContent = "Không tìm thấy file nhạc khớp (hoặc đã bị lọc do có BỎ).";
+        box.textContent = "Không tìm thấy file nhạc khớp (hoặc đã bị lọc do có BỎ / sai giáo trình).";
         return;
       }
-      box.innerHTML = "<strong>File sẽ đính kèm (" + files.length + "):</strong><ul>" +
+      const cappedNotice = files.length >= FORM_CONFIG.MAX_FILES
+        ? ` <span style="color:#b45309;">(Đã cắt tối đa ${FORM_CONFIG.MAX_FILES} file theo giới hạn Classroom)</span>`
+        : "";
+      box.innerHTML = `<strong>File sẽ đính kèm (${files.length}):</strong>${cappedNotice}<ul>` +
         files.map(f => `<li>[${escapeHtml(f.variantLabel)}] ${escapeHtml(f.page || "")} — ${escapeHtml(f.name)}</li>`).join("") +
         "</ul>";
     }
@@ -961,7 +1050,7 @@
         renderMatchedFiles(currentMatchedFiles);
         status.textContent = payload.pages.length
           ? `Trạng thái: Đã bắt trang ${payload.pages.join(", ")}.`
-          : "Trạng thái: Chưa thấy mã trang dạng P52, P53... trong ô bài học/nhận xét.";
+          : "Trạng thái: Chưa thấy mã trang dạng P52, P53 hoặc 9-17 trong ô bài học/nhận xét.";
       } catch (e) {
         status.textContent = "Lỗi khớp file: " + e.message;
       }
@@ -983,7 +1072,8 @@
           renderMatchedFiles(currentMatchedFiles);
         }
         const token = accessToken || await requestToken();
-        const materials = currentMatchedFiles.map(f => ({
+        const limitedFiles = currentMatchedFiles.slice(0, FORM_CONFIG.MAX_FILES);
+        const materials = limitedFiles.map(f => ({
           driveFile: {
             driveFile: { id: f.id, title: f.name },
             shareMode: "VIEW"
@@ -1011,7 +1101,10 @@
         const created = await res.json();
         const fallbackUrl = `https://classroom.google.com/c/${encodeURIComponent(courseId)}/w/all`;
         const classroomUrl = created.alternateLink || fallbackUrl;
-        status.innerHTML = `Đã tạo bản nháp thành công${created.id ? ` (ID: ${escapeHtml(created.id)})` : ""}. <a href="${classroomUrl}" target="_blank" rel="noopener">Mở trên Classroom</a>`;
+        const skippedNote = currentMatchedFiles.length > limitedFiles.length
+          ? ` (Đã bỏ qua ${currentMatchedFiles.length - limitedFiles.length} file vượt giới hạn 20)`
+          : "";
+        status.innerHTML = `Đã tạo bản nháp thành công${created.id ? ` (ID: ${escapeHtml(created.id)})` : ""}${escapeHtml(skippedNote)}. <a href="${classroomUrl}" target="_blank" rel="noopener">Mở trên Classroom</a>`;
       } catch (e) {
         status.textContent = "Lỗi tạo bản nháp: " + e.message;
       }
