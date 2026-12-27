@@ -435,7 +435,6 @@
       { id: "cz3", label: "Czerny 3" }
     ];
 
-    // Sách không có file nhạc -> tuyệt đối không hiển thị / đính kèm file
     const NO_AUDIO_BOOK_IDS = new Set([
       "ggf", "gg1", "gg2", "gg3",
       "cz1", "cz2", "cz3"
@@ -999,9 +998,7 @@
       const bookId = String(selectedBookId || "").trim().toLowerCase();
       if (!bookId) return false;
       if (NO_AUDIO_BOOK_IDS.has(bookId)) return false;
-
-      const itemBookId = getItemBookId(item);
-      return itemBookId === bookId;
+      return getItemBookId(item) === bookId;
     }
 
     function getFormPayload() {
@@ -1033,7 +1030,6 @@
         return pageSet.has(item.page) && itemMatchesBook(item, bookId);
       });
 
-      // Ưu tiên số trang lớn hơn trước; trong cùng trang giữ Chậm -> Nhanh -> Gốc
       candidates.sort((a, b) => {
         const pageDiff = parsePageNumber(b.page) - parsePageNumber(a.page);
         if (pageDiff !== 0) return pageDiff;
@@ -1217,22 +1213,9 @@
         const token = accessToken || await requestToken();
         const limitedFiles = currentMatchedFiles.slice(0, FORM_CONFIG.MAX_FILES);
 
-        const visibleFiles = [];
-        const hiddenFiles = [];
-        for (const f of limitedFiles) {
-          try {
-            const check = await fetch(
-              `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?fields=id,name&supportsAllDrives=true`,
-              { headers: { Authorization: `Bearer ${token}` } }
-            );
-            if (check.ok) visibleFiles.push(f);
-            else hiddenFiles.push(f);
-          } catch (_) {
-            hiddenFiles.push(f);
-          }
-        }
-
-        const materials = visibleFiles.map(f => ({
+        // Phương án chính quy + least-privilege: không gọi GET drive/v3/files/{id} gây rớt file giả;
+        // gửi thẳng materials hợp lệ và để Classroom xác thực quyền chia sẻ thực tế.
+        const materials = limitedFiles.map(f => ({
           driveFile: {
             driveFile: { id: f.id, title: f.name },
             shareMode: "VIEW"
@@ -1256,20 +1239,34 @@
             })
           }
         );
-        if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
-        const created = await res.json();
+
+        const rawBody = await res.text();
+        if (!res.ok) {
+          if (limitedFiles.length && /permission|not found|attachment|invalid/i.test(rawBody)) {
+            throw new Error(
+              `Không thể đính kèm ${limitedFiles.length} file nhạc vào bản nháp (kiểm tra quyền Viewer trên thư mục Drive của giáo viên). Chi tiết: ${res.status} ${rawBody}`
+            );
+          }
+          throw new Error(`${res.status}: ${rawBody}`);
+        }
+
+        const created = JSON.parse(rawBody);
+        const attachedCount = Array.isArray(created.materials) ? created.materials.length : 0;
+
+        if (limitedFiles.length > 0 && attachedCount === 0) {
+          throw new Error(
+            "Classroom không gắn được file nhạc nào vào bản nháp (kiểm tra quyền chia sẻ Viewer trên thư mục Drive)."
+          );
+        }
 
         const courseLink = await resolveCourseLink(courseId, token);
         const draftLink = created.alternateLink || `${courseLink.replace(/\/+$/, "")}/a/${encodeURIComponent(created.id || "")}/details`;
-        const warnText = hiddenFiles.length
-          ? ` (Đã bỏ qua ${hiddenFiles.length} file không thấy trên Drive)`
-          : "";
 
-        status.innerHTML = `Đã tạo bản nháp thành công (ID: ${escapeHtml(created.id || "")})${escapeHtml(warnText)}. ` +
+        status.innerHTML = `Đã tạo bản nháp thành công (ID: ${escapeHtml(created.id || "")}, đính kèm ${attachedCount}/${limitedFiles.length} file). ` +
           `<a href="${courseLink}" target="_blank" rel="noopener">Mở lớp học sinh</a> · ` +
           `<a href="${draftLink}" target="_blank" rel="noopener">Mở bài nháp</a>`;
       } catch (e) {
-        status.textContent = "Lỗi tạo bản nháp: " + e.message;
+        status.textContent = "Lỗi tạo bản nháp: " + (e.message || JSON.stringify(e));
       }
     });
 
