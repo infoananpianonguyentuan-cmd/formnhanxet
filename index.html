@@ -1037,15 +1037,16 @@
       const { key, codes, keywords } = normalizeBookTokens(book);
       const detectedKey = detectItemBookKey(item);
 
-      // Nếu nhận diện được tập/sách của file thì BẮT BUỘC phải khớp đúng tập đó
-      if (detectedKey && key) {
-        return detectedKey === key;
-      }
-
       const itemBook = normalizeSearchText(item.book || "");
       const itemName = normalizeSearchText(item.name || "");
       const itemPath = normalizeSearchText(item.path || item.folder || item.parent || "");
       const haystack = `${itemBook} ${itemPath} ${itemName}`;
+
+      // Nếu file có dấu hiệu thuộc đúng bộ/tập khác rõ ràng thì loại
+      if (detectedKey && key && detectedKey !== key) {
+        const sameFamily = detectedKey.replace(/\d+$/, "") === key.replace(/\d+$/, "");
+        if (sameFamily) return false;
+      }
 
       const allKnownCodes = [
         "knm1", "knm2", "knm3", "knm4", "knm5",
@@ -1056,20 +1057,25 @@
       );
       if (key && fileHasOtherBookCode) return false;
 
+      if (detectedKey && key && detectedKey === key) return true;
       if (codes.some(c => haystack.includes(c)) || keywords.some(k => haystack.includes(k))) {
         return true;
       }
 
-      // Với John Thompson's 1/2, nếu file không có metadata/tên bài của tập đó thì loại để tránh lẫn
+      // Với John Thompson's 1/2: nếu item.book ghi rõ tập khác thì loại; nếu không có metadata tập thì vẫn cho qua
       if (key === "jt1" || key === "jt2") {
-        return false;
+        const otherVol = key === "jt1" ? "2" : "1";
+        if (new RegExp(`\\b(jt|john\\s*thompson'?s?|thompson)\\s*[-_ ]?${otherVol}\\b`, "i").test(itemBook)) {
+          return false;
+        }
+        return true;
       }
 
       const bookLower = normalizeSearchText(book);
       if (itemBook && (itemBook.includes(bookLower) || bookLower.includes(itemBook.replace(/\s*piano$/i, "").trim()))) {
         return true;
       }
-      return false;
+      return true;
     }
 
     function getFormPayload() {
@@ -1269,7 +1275,23 @@
         }
         const token = accessToken || await requestToken();
         const limitedFiles = currentMatchedFiles.slice(0, FORM_CONFIG.MAX_FILES);
-        const materials = limitedFiles.map(f => ({
+
+        const visibleFiles = [];
+        const hiddenFiles = [];
+        for (const f of limitedFiles) {
+          try {
+            const check = await fetch(
+              `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?fields=id,name&supportsAllDrives=true`,
+              { headers: { Authorization: `Bearer ${token}` } }
+            );
+            if (check.ok) visibleFiles.push(f);
+            else hiddenFiles.push(f);
+          } catch (_) {
+            hiddenFiles.push(f);
+          }
+        }
+
+        const materials = visibleFiles.map(f => ({
           driveFile: {
             driveFile: { id: f.id, title: f.name },
             shareMode: "VIEW"
@@ -1298,11 +1320,11 @@
 
         const courseLink = await resolveCourseLink(courseId, token);
         const draftLink = created.alternateLink || `${courseLink.replace(/\/+$/, "")}/a/${encodeURIComponent(created.id || "")}/details`;
-        const skippedNote = currentMatchedFiles.length > limitedFiles.length
-          ? ` (Đã bỏ qua ${currentMatchedFiles.length - limitedFiles.length} file vượt giới hạn 20)`
+        const warnText = hiddenFiles.length
+          ? ` (Đã bỏ qua ${hiddenFiles.length} file không thấy trên Drive)`
           : "";
 
-        status.innerHTML = `Đã tạo bản nháp thành công (ID: ${escapeHtml(created.id || "")})${escapeHtml(skippedNote)}. ` +
+        status.innerHTML = `Đã tạo bản nháp thành công (ID: ${escapeHtml(created.id || "")})${escapeHtml(warnText)}. ` +
           `<a href="${courseLink}" target="_blank" rel="noopener">Mở lớp học sinh</a> · ` +
           `<a href="${draftLink}" target="_blank" rel="noopener">Mở bài nháp</a>`;
       } catch (e) {
