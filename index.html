@@ -928,67 +928,144 @@
       return [...pages];
     }
 
+    const JOHN_THOMPSON_TRACKS = {
+      1: [
+        "ten little dancers",
+        "lets play with the left hand",
+        "grandfathers clock",
+        "the bells ring out",
+        "moccasin dance",
+        "sunrise",
+        "the ballet dancer",
+        "the train",
+        "three blind mice",
+        "the seabees"
+      ],
+      2: [
+        "minuet",
+        "gavotte",
+        "tarantella",
+        "barcarolle",
+        "valse lente",
+        "humoresque",
+        "polonaise",
+        "sonatina"
+      ]
+    };
+
     function normalizeBookTokens(book) {
-      const s = String(book || "").toLowerCase().trim();
-      if (!s) return { codes: [], keywords: [] };
+      const s = normalizeSearchText(book);
+      if (!s) return { key: "", codes: [], keywords: [] };
 
       const codes = new Set();
       const keywords = new Set();
+      let key = s;
 
-      const knm = s.match(/khuông nhạc màu\s*(\d+)/);
+      const knm = s.match(/khuong nhac mau\s*(\d+)/);
       if (knm) {
+        key = `knm${knm[1]}`;
         codes.add(`knm${knm[1]}`);
         codes.add(`knm ${knm[1]}`);
-        keywords.add(`khuông nhạc màu ${knm[1]}`);
+        keywords.add(`khuong nhac mau ${knm[1]}`);
       }
+
       const gg = s.match(/gun\s*gun\s*(\d+)/);
       if (gg) {
+        key = `gg${gg[1]}`;
         codes.add(`gg${gg[1]}`);
         codes.add(`gun gun ${gg[1]}`);
       }
       if (/gun\s*gun\s*foundation/.test(s)) {
+        key = "ggf";
         codes.add("foundation");
         codes.add("ggf");
       }
+
       const jt = s.match(/john\s*thompson'?s?\s*(\d+)/);
       if (jt) {
+        key = `jt${jt[1]}`;
         codes.add(`jt${jt[1]}`);
-        codes.add(`thompson ${jt[1]}`);
+        codes.add(`john thompson ${jt[1]}`);
+        codes.add(`john thompsons ${jt[1]}`);
+        keywords.add(`thompson ${jt[1]}`);
       }
+
       const cz = s.match(/czerny\s*(\d+)/);
       if (cz) {
+        key = `cz${cz[1]}`;
         codes.add(`cz${cz[1]}`);
         codes.add(`czerny ${cz[1]}`);
       }
-      if (/chiếp\s*chiếp/.test(s)) {
+
+      if (/chiep\s*chiep/.test(s)) {
+        key = "cc";
         codes.add("cc");
-        keywords.add("chiếp chiếp");
+        keywords.add("chiep chiep");
       }
-      return { codes: [...codes], keywords: [...keywords] };
+
+      return { key, codes: [...codes], keywords: [...keywords] };
+    }
+
+    function detectItemBookKey(item) {
+      const itemBook = normalizeSearchText(item.book || "");
+      const itemName = normalizeSearchText(item.name || "");
+      const itemPath = normalizeSearchText(item.path || item.folder || item.parent || "");
+      const haystack = `${itemBook} ${itemPath} ${itemName}`;
+
+      const jtMatch = haystack.match(/\b(?:jt|john\s*thompson'?s?|thompson)\s*[-_ ]?([12])\b/);
+      if (jtMatch) return `jt${jtMatch[1]}`;
+
+      const knmMatch = haystack.match(/\b(?:knm|khuong\s*nhac\s*mau)\s*[-_ ]?([1-5])\b/);
+      if (knmMatch) return `knm${knmMatch[1]}`;
+
+      const ggMatch = haystack.match(/\b(?:gg|gun\s*gun)\s*[-_ ]?([1-3])\b/);
+      if (ggMatch) return `gg${ggMatch[1]}`;
+
+      const czMatch = haystack.match(/\b(?:cz|czerny)\s*[-_ ]?([1-3])\b/);
+      if (czMatch) return `cz${czMatch[1]}`;
+
+      if (JOHN_THOMPSON_TRACKS[1].some(t => itemName.includes(t))) return "jt1";
+      if (JOHN_THOMPSON_TRACKS[2].some(t => itemName.includes(t))) return "jt2";
+
+      return "";
     }
 
     function itemMatchesBook(item, selectedBook) {
       const book = String(selectedBook || "").trim();
       if (!book) return true;
 
-      const itemBook = String(item.book || "").toLowerCase();
-      const itemName = String(item.name || "").toLowerCase();
-      const itemPath = String(item.path || item.folder || "").toLowerCase();
+      const { key, codes, keywords } = normalizeBookTokens(book);
+      const detectedKey = detectItemBookKey(item);
+
+      // Nếu nhận diện được tập/sách của file thì BẮT BUỘC phải khớp đúng tập đó
+      if (detectedKey && key) {
+        return detectedKey === key;
+      }
+
+      const itemBook = normalizeSearchText(item.book || "");
+      const itemName = normalizeSearchText(item.name || "");
+      const itemPath = normalizeSearchText(item.path || item.folder || item.parent || "");
       const haystack = `${itemBook} ${itemPath} ${itemName}`;
-      const { codes, keywords } = normalizeBookTokens(book);
 
       const allKnownCodes = [
         "knm1", "knm2", "knm3", "knm4", "knm5",
         "gg1", "gg2", "gg3", "jt1", "jt2", "cz1", "cz2", "cz3"
       ];
       const fileHasOtherBookCode = allKnownCodes.some(
-        code => new RegExp(`\\b${code}\\b`, "i").test(haystack) && !codes.includes(code)
+        code => code !== key && new RegExp(`\\b${code}\\b`, "i").test(haystack)
       );
-      if (codes.length && fileHasOtherBookCode) return false;
+      if (key && fileHasOtherBookCode) return false;
 
-      if (codes.some(c => haystack.includes(c)) || keywords.some(k => haystack.includes(k))) return true;
+      if (codes.some(c => haystack.includes(c)) || keywords.some(k => haystack.includes(k))) {
+        return true;
+      }
 
-      const bookLower = book.toLowerCase();
+      // Với John Thompson's 1/2, nếu file không có metadata/tên bài của tập đó thì loại để tránh lẫn
+      if (key === "jt1" || key === "jt2") {
+        return false;
+      }
+
+      const bookLower = normalizeSearchText(book);
       if (itemBook && (itemBook.includes(bookLower) || bookLower.includes(itemBook.replace(/\s*piano$/i, "").trim()))) {
         return true;
       }
