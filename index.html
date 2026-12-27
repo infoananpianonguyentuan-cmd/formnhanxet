@@ -395,9 +395,17 @@
       <h2 class="card-title">7. Tạo bản nháp Google Classroom + File nhạc</h2>
       <div class="classroom-controls">
         <button type="button" class="btn btn-primary" id="btn-auth">1. Đăng nhập Google</button>
+        <button type="button" class="btn btn-secondary" id="btn-refresh-courses" title="Tải lại toàn bộ danh sách lớp">Làm mới lớp</button>
+      </div>
+      <div class="field" style="margin-top: 8px;">
+        <input type="text" id="course-search" placeholder="Tìm nhanh trong 800+ lớp (gõ tên học sinh, không cần dấu)..." autocomplete="off" />
+      </div>
+      <div class="field">
         <select id="course-select">
           <option value="">-- Chọn lớp Classroom --</option>
         </select>
+      </div>
+      <div class="classroom-controls">
         <button type="button" class="btn btn-secondary" id="btn-preview">2. Khớp file nhạc theo trang</button>
         <button type="button" class="btn btn-primary" id="btn-draft">3. Tạo bản nháp Classroom</button>
       </div>
@@ -790,8 +798,9 @@
     const FORM_CONFIG = {
       CLIENT_ID: "994033073944-qj8c7fi9j2b7dl25atbq5e2ak8647e3a.apps.googleusercontent.com",
       INDEX_URL: "./drive_index.json",
-      MAX_FILES: 20, // Giới hạn cứng của Google Classroom API (tối đa 20 materials)
-      RANGE_TAIL_BUFFER: 1, // 9-17 -> bung P9..P18; trang không có file tự bỏ qua
+      MAX_FILES: 20,
+      RANGE_TAIL_BUFFER: 1,
+      COURSE_CACHE_KEY: "classroom_courses_cache_v1",
       SCOPES: [
         "https://www.googleapis.com/auth/classroom.courses.readonly",
         "https://www.googleapis.com/auth/classroom.rosters.readonly",
@@ -803,6 +812,64 @@
     let accessToken = null;
     let driveIndex = [];
     let currentMatchedFiles = [];
+    let allCourses = [];
+
+    function normalizeSearchText(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/Đ/g, "D")
+        .toLowerCase()
+        .trim();
+    }
+
+    function saveCoursesCache(courses) {
+      try {
+        localStorage.setItem(FORM_CONFIG.COURSE_CACHE_KEY, JSON.stringify({
+          savedAt: Date.now(),
+          courses
+        }));
+      } catch (_) {}
+    }
+
+    function loadCoursesCache() {
+      try {
+        const raw = localStorage.getItem(FORM_CONFIG.COURSE_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed?.courses) || !parsed.courses.length) return null;
+        return parsed.courses;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function renderCourseOptions(keyword = "", keepSelectedId = "") {
+      const select = document.getElementById("course-select");
+      const q = normalizeSearchText(keyword);
+      const filtered = q
+        ? allCourses.filter(c => normalizeSearchText(`${c.name} ${c.section || ""} ${c.id}`).includes(q))
+        : allCourses;
+
+      const maxShown = q ? 200 : 800;
+      const list = filtered.slice(0, maxShown);
+
+      select.innerHTML = `<option value="">-- Chọn lớp Classroom (${filtered.length}/${allCourses.length} lớp) --</option>`;
+      for (const c of list) {
+        const opt = document.createElement("option");
+        opt.value = c.id;
+        opt.textContent = c.section ? `${c.name} (${c.section})` : c.name;
+        opt.dataset.alternateLink = c.alternateLink || "";
+        select.appendChild(opt);
+      }
+
+      if (keepSelectedId && filtered.some(c => String(c.id) === String(keepSelectedId))) {
+        select.value = keepSelectedId;
+      } else if (q && filtered.length === 1) {
+        select.value = filtered[0].id;
+      }
+    }
 
     function isIgnoredTrack(item) {
       const name = String(item.name || "").trim();
@@ -874,7 +941,6 @@
         codes.add(`knm ${knm[1]}`);
         keywords.add(`khuông nhạc màu ${knm[1]}`);
       }
-
       const gg = s.match(/gun\s*gun\s*(\d+)/);
       if (gg) {
         codes.add(`gg${gg[1]}`);
@@ -884,24 +950,20 @@
         codes.add("foundation");
         codes.add("ggf");
       }
-
       const jt = s.match(/john\s*thompson'?s?\s*(\d+)/);
       if (jt) {
         codes.add(`jt${jt[1]}`);
         codes.add(`thompson ${jt[1]}`);
       }
-
       const cz = s.match(/czerny\s*(\d+)/);
       if (cz) {
         codes.add(`cz${cz[1]}`);
         codes.add(`czerny ${cz[1]}`);
       }
-
       if (/chiếp\s*chiếp/.test(s)) {
         codes.add("cc");
         keywords.add("chiếp chiếp");
       }
-
       return { codes: [...codes], keywords: [...keywords] };
     }
 
@@ -913,7 +975,6 @@
       const itemName = String(item.name || "").toLowerCase();
       const itemPath = String(item.path || item.folder || "").toLowerCase();
       const haystack = `${itemBook} ${itemPath} ${itemName}`;
-
       const { codes, keywords } = normalizeBookTokens(book);
 
       const allKnownCodes = [
@@ -925,15 +986,12 @@
       );
       if (codes.length && fileHasOtherBookCode) return false;
 
-      if (codes.some(c => haystack.includes(c)) || keywords.some(k => haystack.includes(k))) {
-        return true;
-      }
+      if (codes.some(c => haystack.includes(c)) || keywords.some(k => haystack.includes(k))) return true;
 
       const bookLower = book.toLowerCase();
       if (itemBook && (itemBook.includes(bookLower) || bookLower.includes(itemBook.replace(/\s*piano$/i, "").trim()))) {
         return true;
       }
-
       return false;
     }
 
@@ -963,13 +1021,11 @@
           const samePage = String(item.page || "").toUpperCase() === page;
           return samePage && itemMatchesBook(item, book);
         });
-
         group.sort((a, b) => {
           const rankDiff = getVariantRank(a) - getVariantRank(b);
           if (rankDiff !== 0) return rankDiff;
           return String(a.name || "").localeCompare(String(b.name || ""), "vi");
         });
-
         for (const f of group) {
           if (seen.has(f.id)) continue;
           seen.add(f.id);
@@ -998,21 +1054,69 @@
       });
     }
 
-    async function loadCourses() {
-      const token = accessToken || await requestToken();
-      const res = await fetch("https://classroom.googleapis.com/v1/courses?courseStates=ACTIVE", {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
-      const data = await res.json();
-      const select = document.getElementById("course-select");
-      select.innerHTML = '<option value="">-- Chọn lớp Classroom --</option>';
-      for (const c of (data.courses || [])) {
-        const opt = document.createElement("option");
-        opt.value = c.id;
-        opt.textContent = c.name;
-        select.appendChild(opt);
+    async function loadCourses(forceRefresh = false) {
+      if (!forceRefresh && !allCourses.length) {
+        const cached = loadCoursesCache();
+        if (cached) {
+          allCourses = cached;
+          renderCourseOptions(document.getElementById("course-search")?.value || "");
+        }
       }
+
+      const token = accessToken || await requestToken();
+      const collected = [];
+      let pageToken = "";
+
+      do {
+        const url = new URL("https://classroom.googleapis.com/v1/courses");
+        url.searchParams.set("courseStates", "ACTIVE");
+        url.searchParams.set("pageSize", "200");
+        if (pageToken) url.searchParams.set("pageToken", pageToken);
+
+        const res = await fetch(url.toString(), {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+        const data = await res.json();
+
+        for (const c of (data.courses || [])) {
+          collected.push({
+            id: c.id,
+            name: c.name,
+            section: c.section || "",
+            alternateLink: c.alternateLink || ""
+          });
+        }
+        pageToken = data.nextPageToken || "";
+      } while (pageToken);
+
+      collected.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "vi"));
+      allCourses = collected;
+      saveCoursesCache(allCourses);
+      renderCourseOptions(
+        document.getElementById("course-search")?.value || "",
+        document.getElementById("course-select")?.value || ""
+      );
+    }
+
+    async function resolveCourseLink(courseId, token) {
+      const found = allCourses.find(c => String(c.id) === String(courseId));
+      if (found?.alternateLink) return found.alternateLink;
+
+      try {
+        const res = await fetch(
+          `https://classroom.googleapis.com/v1/courses/${encodeURIComponent(courseId)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (res.ok) {
+          const course = await res.json();
+          if (course.alternateLink) {
+            if (found) found.alternateLink = course.alternateLink;
+            return course.alternateLink;
+          }
+        }
+      } catch (_) {}
+      return `https://classroom.google.com/c/${encodeURIComponent(courseId)}`;
     }
 
     function renderMatchedFiles(files) {
@@ -1029,15 +1133,30 @@
         "</ul>";
     }
 
+    document.getElementById("course-search")?.addEventListener("input", (e) => {
+      renderCourseOptions(e.target.value, document.getElementById("course-select")?.value || "");
+    });
+
     document.getElementById("btn-auth")?.addEventListener("click", async () => {
       const status = document.getElementById("draft-status");
       try {
-        status.textContent = "Trạng thái: Đang xác thực...";
+        status.textContent = "Trạng thái: Đang xác thực và tải toàn bộ lớp...";
         await requestToken();
-        await loadCourses();
-        status.textContent = "Trạng thái: Đã đăng nhập và tải danh sách lớp.";
+        await loadCourses(true);
+        status.textContent = `Trạng thái: Đã tải ${allCourses.length} lớp Classroom.`;
       } catch (e) {
         status.textContent = "Lỗi đăng nhập: " + (e.message || JSON.stringify(e));
+      }
+    });
+
+    document.getElementById("btn-refresh-courses")?.addEventListener("click", async () => {
+      const status = document.getElementById("draft-status");
+      try {
+        status.textContent = "Trạng thái: Đang làm mới danh sách lớp...";
+        await loadCourses(true);
+        status.textContent = `Trạng thái: Đã cập nhật ${allCourses.length} lớp Classroom.`;
+      } catch (e) {
+        status.textContent = "Lỗi làm mới lớp: " + (e.message || JSON.stringify(e));
       }
     });
 
@@ -1099,16 +1218,26 @@
         );
         if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
         const created = await res.json();
-        const fallbackUrl = `https://classroom.google.com/c/${encodeURIComponent(courseId)}/w/all`;
-        const classroomUrl = created.alternateLink || fallbackUrl;
+
+        const courseLink = await resolveCourseLink(courseId, token);
+        const draftLink = created.alternateLink || `${courseLink.replace(/\/+$/, "")}/a/${encodeURIComponent(created.id || "")}/details`;
         const skippedNote = currentMatchedFiles.length > limitedFiles.length
           ? ` (Đã bỏ qua ${currentMatchedFiles.length - limitedFiles.length} file vượt giới hạn 20)`
           : "";
-        status.innerHTML = `Đã tạo bản nháp thành công${created.id ? ` (ID: ${escapeHtml(created.id)})` : ""}${escapeHtml(skippedNote)}. <a href="${classroomUrl}" target="_blank" rel="noopener">Mở trên Classroom</a>`;
+
+        status.innerHTML = `Đã tạo bản nháp thành công (ID: ${escapeHtml(created.id || "")})${escapeHtml(skippedNote)}. ` +
+          `<a href="${courseLink}" target="_blank" rel="noopener">Mở lớp học sinh</a> · ` +
+          `<a href="${draftLink}" target="_blank" rel="noopener">Mở bài nháp</a>`;
       } catch (e) {
         status.textContent = "Lỗi tạo bản nháp: " + e.message;
       }
     });
+
+    const initialCachedCourses = loadCoursesCache();
+    if (initialCachedCourses) {
+      allCourses = initialCachedCourses;
+      renderCourseOptions("");
+    }
   </script>
 </body>
 </html>
