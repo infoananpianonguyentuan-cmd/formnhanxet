@@ -418,22 +418,28 @@
 
   <script>
     const BOOKS = [
-      "Chiếp Chiếp",
-      "Khuông nhạc màu 1",
-      "Khuông nhạc màu 2",
-      "Khuông nhạc màu 3",
-      "Khuông nhạc màu 4",
-      "Khuông nhạc màu 5",
-      "John Thompson's 1",
-      "John Thompson's 2",
-      "Gun Gun 1",
-      "Gun Gun 2",
-      "Gun Gun 3",
-      "Gun Gun Foundation",
-      "Czerny 1",
-      "Czerny 2",
-      "Czerny 3"
+      { id: "cc", label: "Chiếp Chiếp" },
+      { id: "knm1", label: "Khuông nhạc màu 1" },
+      { id: "knm2", label: "Khuông nhạc màu 2" },
+      { id: "knm3", label: "Khuông nhạc màu 3" },
+      { id: "knm4", label: "Khuông nhạc màu 4" },
+      { id: "knm5", label: "Khuông nhạc màu 5" },
+      { id: "jt1", label: "John Thompson's 1" },
+      { id: "jt2", label: "John Thompson's 2" },
+      { id: "gg1", label: "Gun Gun 1" },
+      { id: "gg2", label: "Gun Gun 2" },
+      { id: "gg3", label: "Gun Gun 3" },
+      { id: "ggf", label: "Gun Gun Foundation" },
+      { id: "cz1", label: "Czerny 1" },
+      { id: "cz2", label: "Czerny 2" },
+      { id: "cz3", label: "Czerny 3" }
     ];
+
+    // Sách không có file nhạc -> tuyệt đối không hiển thị / đính kèm file
+    const NO_AUDIO_BOOK_IDS = new Set([
+      "ggf", "gg1", "gg2", "gg3",
+      "cz1", "cz2", "cz3"
+    ]);
 
     const TEACHER_CODES = [
       "HT06", "HD19", "HN52", "TV58",
@@ -445,10 +451,24 @@
 
     const $ = (id) => document.getElementById(id);
 
+    function initBookSelect() {
+      const el = $("bookSelect");
+      el.innerHTML = `<option value="">-- Chọn giáo trình --</option>` +
+        BOOKS.map((b) => `<option value="${b.label}" data-book-id="${b.id}">${b.label}</option>`).join("");
+    }
+
     function initSelect(selectId, items, placeholder) {
       const el = $(selectId);
       el.innerHTML = `<option value="">${placeholder}</option>` +
         items.map((item) => `<option value="${item}">${item}</option>`).join("");
+    }
+
+    function getSelectedBookId() {
+      const el = $("bookSelect");
+      const opt = el?.selectedOptions?.[0];
+      const byAttr = (opt?.dataset?.bookId || "").trim().toLowerCase();
+      if (byAttr) return byAttr;
+      return detectBookIdFromText(el?.value || "");
     }
 
     function setTodayDate() {
@@ -777,7 +797,7 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    initSelect("bookSelect", BOOKS, "-- Chọn giáo trình --");
+    initBookSelect();
     initSelect("teacherCode", TEACHER_CODES, "-- Chọn mã GV --");
     setTodayDate();
 
@@ -891,12 +911,59 @@
       return "Gốc / Nhanh";
     }
 
+    function parsePageNumber(pageKey) {
+      const m = String(pageKey || "").match(/(\d+)/);
+      return m ? Number(m[1]) : -1;
+    }
+
+    function normalizePageKey(pageKey) {
+      const num = parsePageNumber(pageKey);
+      return num > 0 ? `P${num}` : "";
+    }
+
+    function detectBookIdFromText(text) {
+      const s = normalizeSearchText(text);
+      if (!s) return "";
+
+      if (/\bjt\s*[-_ ]?1\b|\bjohn\s*thompson'?s?\s*1\b|\bjohn\s*1\b/.test(s)) return "jt1";
+      if (/\bjt\s*[-_ ]?2\b|\bjohn\s*thompson'?s?\s*2\b|\bjohn\s*2\b/.test(s)) return "jt2";
+
+      const knm = s.match(/\b(?:knm|khuong\s*nhac\s*mau)\s*[-_ ]?([1-5])\b/);
+      if (knm) return `knm${knm[1]}`;
+
+      if (/\bggf\b|gun\s*gun\s*foundation|foundation/.test(s)) return "ggf";
+      const gg = s.match(/\b(?:gg|gun\s*gun)\s*[-_ ]?([1-3])\b/);
+      if (gg) return `gg${gg[1]}`;
+
+      const cz = s.match(/\b(?:cz|czerny)\s*[-_ ]?([1-3])\b/);
+      if (cz) return `cz${cz[1]}`;
+
+      if (/\bcc\b|chiep\s*chiep/.test(s)) return "cc";
+
+      return "";
+    }
+
+    function getItemBookId(item) {
+      const explicit = String(item.book_id || item.bookId || "").trim().toLowerCase();
+      if (explicit) return explicit;
+      const folderFirst = detectBookIdFromText(item.folder_path || item.path || item.folder || "");
+      if (folderFirst) return folderFirst;
+      return detectBookIdFromText(`${item.book || ""} ${item.name || ""}`);
+    }
+
     async function ensureIndexLoaded() {
       if (driveIndex.length) return driveIndex;
       const res = await fetch(FORM_CONFIG.INDEX_URL, { cache: "no-store" });
       if (!res.ok) throw new Error(`Không tải được drive_index.json (${res.status})`);
       const raw = await res.json();
-      driveIndex = (Array.isArray(raw) ? raw : []).filter(x => x.id && !isIgnoredTrack(x));
+      driveIndex = (Array.isArray(raw) ? raw : [])
+        .filter(x => x && (x.id || x.file_id) && !isIgnoredTrack(x))
+        .map(x => ({
+          ...x,
+          id: x.id || x.file_id,
+          page: normalizePageKey(x.page || x.page_key || ""),
+          book_id: getItemBookId(x)
+        }));
       return driveIndex;
     }
 
@@ -928,193 +995,60 @@
       return [...pages];
     }
 
-    const JOHN_THOMPSON_TRACKS = {
-      1: [
-        "ten little dancers",
-        "lets play with the left hand",
-        "grandfathers clock",
-        "the bells ring out",
-        "moccasin dance",
-        "sunrise",
-        "the ballet dancer",
-        "the train",
-        "three blind mice",
-        "the seabees"
-      ],
-      2: [
-        "minuet",
-        "gavotte",
-        "tarantella",
-        "barcarolle",
-        "valse lente",
-        "humoresque",
-        "polonaise",
-        "sonatina"
-      ]
-    };
+    function itemMatchesBook(item, selectedBookId) {
+      const bookId = String(selectedBookId || "").trim().toLowerCase();
+      if (!bookId) return false;
+      if (NO_AUDIO_BOOK_IDS.has(bookId)) return false;
 
-    function normalizeBookTokens(book) {
-      const s = normalizeSearchText(book);
-      if (!s) return { key: "", codes: [], keywords: [] };
-
-      const codes = new Set();
-      const keywords = new Set();
-      let key = s;
-
-      const knm = s.match(/khuong nhac mau\s*(\d+)/);
-      if (knm) {
-        key = `knm${knm[1]}`;
-        codes.add(`knm${knm[1]}`);
-        codes.add(`knm ${knm[1]}`);
-        keywords.add(`khuong nhac mau ${knm[1]}`);
-      }
-
-      const gg = s.match(/gun\s*gun\s*(\d+)/);
-      if (gg) {
-        key = `gg${gg[1]}`;
-        codes.add(`gg${gg[1]}`);
-        codes.add(`gun gun ${gg[1]}`);
-      }
-      if (/gun\s*gun\s*foundation/.test(s)) {
-        key = "ggf";
-        codes.add("foundation");
-        codes.add("ggf");
-      }
-
-      const jt = s.match(/john\s*thompson'?s?\s*(\d+)/);
-      if (jt) {
-        key = `jt${jt[1]}`;
-        codes.add(`jt${jt[1]}`);
-        codes.add(`john thompson ${jt[1]}`);
-        codes.add(`john thompsons ${jt[1]}`);
-        keywords.add(`thompson ${jt[1]}`);
-      }
-
-      const cz = s.match(/czerny\s*(\d+)/);
-      if (cz) {
-        key = `cz${cz[1]}`;
-        codes.add(`cz${cz[1]}`);
-        codes.add(`czerny ${cz[1]}`);
-      }
-
-      if (/chiep\s*chiep/.test(s)) {
-        key = "cc";
-        codes.add("cc");
-        keywords.add("chiep chiep");
-      }
-
-      return { key, codes: [...codes], keywords: [...keywords] };
-    }
-
-    function detectItemBookKey(item) {
-      const itemBook = normalizeSearchText(item.book || "");
-      const itemName = normalizeSearchText(item.name || "");
-      const itemPath = normalizeSearchText(item.path || item.folder || item.parent || "");
-      const haystack = `${itemBook} ${itemPath} ${itemName}`;
-
-      const jtMatch = haystack.match(/\b(?:jt|john\s*thompson'?s?|thompson)\s*[-_ ]?([12])\b/);
-      if (jtMatch) return `jt${jtMatch[1]}`;
-
-      const knmMatch = haystack.match(/\b(?:knm|khuong\s*nhac\s*mau)\s*[-_ ]?([1-5])\b/);
-      if (knmMatch) return `knm${knmMatch[1]}`;
-
-      const ggMatch = haystack.match(/\b(?:gg|gun\s*gun)\s*[-_ ]?([1-3])\b/);
-      if (ggMatch) return `gg${ggMatch[1]}`;
-
-      const czMatch = haystack.match(/\b(?:cz|czerny)\s*[-_ ]?([1-3])\b/);
-      if (czMatch) return `cz${czMatch[1]}`;
-
-      if (JOHN_THOMPSON_TRACKS[1].some(t => itemName.includes(t))) return "jt1";
-      if (JOHN_THOMPSON_TRACKS[2].some(t => itemName.includes(t))) return "jt2";
-
-      return "";
-    }
-
-    function itemMatchesBook(item, selectedBook) {
-      const book = String(selectedBook || "").trim();
-      if (!book) return true;
-
-      const { key, codes, keywords } = normalizeBookTokens(book);
-      const detectedKey = detectItemBookKey(item);
-
-      const itemBook = normalizeSearchText(item.book || "");
-      const itemName = normalizeSearchText(item.name || "");
-      const itemPath = normalizeSearchText(item.path || item.folder || item.parent || "");
-      const haystack = `${itemBook} ${itemPath} ${itemName}`;
-
-      // Nếu file có dấu hiệu thuộc đúng bộ/tập khác rõ ràng thì loại
-      if (detectedKey && key && detectedKey !== key) {
-        const sameFamily = detectedKey.replace(/\d+$/, "") === key.replace(/\d+$/, "");
-        if (sameFamily) return false;
-      }
-
-      const allKnownCodes = [
-        "knm1", "knm2", "knm3", "knm4", "knm5",
-        "gg1", "gg2", "gg3", "jt1", "jt2", "cz1", "cz2", "cz3"
-      ];
-      const fileHasOtherBookCode = allKnownCodes.some(
-        code => code !== key && new RegExp(`\\b${code}\\b`, "i").test(haystack)
-      );
-      if (key && fileHasOtherBookCode) return false;
-
-      if (detectedKey && key && detectedKey === key) return true;
-      if (codes.some(c => haystack.includes(c)) || keywords.some(k => haystack.includes(k))) {
-        return true;
-      }
-
-      // Với John Thompson's 1/2: nếu item.book ghi rõ tập khác thì loại; nếu không có metadata tập thì vẫn cho qua
-      if (key === "jt1" || key === "jt2") {
-        const otherVol = key === "jt1" ? "2" : "1";
-        if (new RegExp(`\\b(jt|john\\s*thompson'?s?|thompson)\\s*[-_ ]?${otherVol}\\b`, "i").test(itemBook)) {
-          return false;
-        }
-        return true;
-      }
-
-      const bookLower = normalizeSearchText(book);
-      if (itemBook && (itemBook.includes(bookLower) || bookLower.includes(itemBook.replace(/\s*piano$/i, "").trim()))) {
-        return true;
-      }
-      return true;
+      const itemBookId = getItemBookId(item);
+      return itemBookId === bookId;
     }
 
     function getFormPayload() {
       const book = document.getElementById("bookSelect")?.value || "";
+      const bookId = getSelectedBookId();
       const newSong = document.getElementById("newSong")?.value || "";
       const oldSong = document.getElementById("oldSong")?.value || "";
       const title = (document.getElementById("previewTitle")?.textContent || "").trim() || "Nhận xét & file luyện tập";
       const bodyEl = document.getElementById("previewBody");
       const description = (bodyEl?.dataset?.plainText || bodyEl?.textContent || "").trim();
 
+      const primaryPageText = (newSong || "").trim() ? newSong : oldSong;
       const rawPages = [
-        ...extractPagesFromText(newSong),
-        ...extractPagesFromText(oldSong),
-        ...extractPagesFromText(title + " " + description)
+        ...extractPagesFromText(primaryPageText),
+        ...extractPagesFromText(title)
       ];
-      return { book, pages: [...new Set(rawPages)], title, description };
+      return { book, bookId, pages: [...new Set(rawPages)], title, description };
     }
 
-    function matchFilesForLesson({ book, pages }) {
-      const pageList = (pages || []).map(p => String(p).trim().toUpperCase()).filter(Boolean);
+    function matchFilesForLesson({ bookId, pages }) {
+      if (!bookId || NO_AUDIO_BOOK_IDS.has(bookId)) return [];
+
+      const pageSet = new Set(
+        (pages || []).map(p => normalizePageKey(p)).filter(Boolean)
+      );
+      if (!pageSet.size) return [];
+
+      const candidates = driveIndex.filter(item => {
+        return pageSet.has(item.page) && itemMatchesBook(item, bookId);
+      });
+
+      // Ưu tiên số trang lớn hơn trước; trong cùng trang giữ Chậm -> Nhanh -> Gốc
+      candidates.sort((a, b) => {
+        const pageDiff = parsePageNumber(b.page) - parsePageNumber(a.page);
+        if (pageDiff !== 0) return pageDiff;
+        const rankDiff = getVariantRank(a) - getVariantRank(b);
+        if (rankDiff !== 0) return rankDiff;
+        return String(a.name || "").localeCompare(String(b.name || ""), "vi");
+      });
+
       const picked = [];
       const seen = new Set();
-
-      for (const page of pageList) {
-        const group = driveIndex.filter(item => {
-          const samePage = String(item.page || "").toUpperCase() === page;
-          return samePage && itemMatchesBook(item, book);
-        });
-        group.sort((a, b) => {
-          const rankDiff = getVariantRank(a) - getVariantRank(b);
-          if (rankDiff !== 0) return rankDiff;
-          return String(a.name || "").localeCompare(String(b.name || ""), "vi");
-        });
-        for (const f of group) {
-          if (seen.has(f.id)) continue;
-          seen.add(f.id);
-          picked.push({ ...f, variantLabel: getVariantLabel(f) });
-          if (picked.length >= FORM_CONFIG.MAX_FILES) return picked;
-        }
+      for (const f of candidates) {
+        if (seen.has(f.id)) continue;
+        seen.add(f.id);
+        picked.push({ ...f, variantLabel: getVariantLabel(f) });
+        if (picked.length >= FORM_CONFIG.MAX_FILES) break;
       }
       return picked;
     }
@@ -1202,14 +1136,18 @@
       return `https://classroom.google.com/c/${encodeURIComponent(courseId)}`;
     }
 
-    function renderMatchedFiles(files) {
+    function renderMatchedFiles(files, payload = {}) {
       const box = document.getElementById("matched-files");
+      if (payload.bookId && NO_AUDIO_BOOK_IDS.has(payload.bookId)) {
+        box.textContent = `Giáo trình ${payload.book || payload.bookId} không có file nhạc (đã ẩn danh sách file).`;
+        return;
+      }
       if (!files.length) {
         box.textContent = "Không tìm thấy file nhạc khớp (hoặc đã bị lọc do có BỎ / sai giáo trình).";
         return;
       }
       const cappedNotice = files.length >= FORM_CONFIG.MAX_FILES
-        ? ` <span style="color:#b45309;">(Đã cắt tối đa ${FORM_CONFIG.MAX_FILES} file theo giới hạn Classroom)</span>`
+        ? ` <span style="color:#b45309;">(Đã cắt tối đa ${FORM_CONFIG.MAX_FILES} file, ưu tiên trang lớn hơn)</span>`
         : "";
       box.innerHTML = `<strong>File sẽ đính kèm (${files.length}):</strong>${cappedNotice}<ul>` +
         files.map(f => `<li>[${escapeHtml(f.variantLabel)}] ${escapeHtml(f.page || "")} — ${escapeHtml(f.name)}</li>`).join("") +
@@ -1249,10 +1187,14 @@
         await ensureIndexLoaded();
         const payload = getFormPayload();
         currentMatchedFiles = matchFilesForLesson(payload);
-        renderMatchedFiles(currentMatchedFiles);
+        renderMatchedFiles(currentMatchedFiles, payload);
+        if (payload.bookId && NO_AUDIO_BOOK_IDS.has(payload.bookId)) {
+          status.textContent = `Trạng thái: ${payload.book} không có file nhạc.`;
+          return;
+        }
         status.textContent = payload.pages.length
-          ? `Trạng thái: Đã bắt trang ${payload.pages.join(", ")}.`
-          : "Trạng thái: Chưa thấy mã trang dạng P52, P53 hoặc 9-17 trong ô bài học/nhận xét.";
+          ? `Trạng thái: Đã bắt trang ${payload.pages.join(", ")} (ưu tiên trang lớn khi chạm trần).`
+          : "Trạng thái: Chưa thấy mã trang dạng P52, P53 hoặc 9-17 trong ô bài học.";
       } catch (e) {
         status.textContent = "Lỗi khớp file: " + e.message;
       }
@@ -1269,10 +1211,9 @@
         status.textContent = "Trạng thái: Đang tạo bản nháp...";
         await ensureIndexLoaded();
         const payload = getFormPayload();
-        if (!currentMatchedFiles.length) {
-          currentMatchedFiles = matchFilesForLesson(payload);
-          renderMatchedFiles(currentMatchedFiles);
-        }
+        currentMatchedFiles = matchFilesForLesson(payload);
+        renderMatchedFiles(currentMatchedFiles, payload);
+
         const token = accessToken || await requestToken();
         const limitedFiles = currentMatchedFiles.slice(0, FORM_CONFIG.MAX_FILES);
 
