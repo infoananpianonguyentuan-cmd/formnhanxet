@@ -715,7 +715,7 @@
     }
 
     function escapeHtml(str) {
-      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
     function showToast(msg) {
@@ -789,6 +789,7 @@
         "https://www.googleapis.com/auth/classroom.courses.readonly",
         "https://www.googleapis.com/auth/classroom.rosters.readonly",
         "https://www.googleapis.com/auth/classroom.coursework.students",
+        "https://www.googleapis.com/auth/classroom.topics.readonly",
         "https://www.googleapis.com/auth/drive.file"
       ].join(" ")
     };
@@ -1098,6 +1099,33 @@
       return `https://classroom.google.com/c/${encodeURIComponent(courseId)}`;
     }
 
+    function extractCourseNumber(topicName) {
+      const match = String(topicName || "").match(/kh[oó]a\s*(\d+)/i);
+      return match ? Number(match[1]) : -1;
+    }
+
+    async function getLatestTopicId(courseId, token) {
+      try {
+        const res = await fetch(
+          `https://classroom.googleapis.com/v1/courses/${encodeURIComponent(courseId)}/topics`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!res.ok) return "";
+        const data = await res.json();
+        const topics = Array.isArray(data.topic) ? data.topic : (data.topics || []);
+        if (!topics.length) return "";
+
+        topics.sort((a, b) => {
+          const numDiff = extractCourseNumber(b.name) - extractCourseNumber(a.name);
+          if (numDiff !== 0) return numDiff;
+          return String(b.topicId || "").localeCompare(String(a.topicId || ""));
+        });
+        return topics[0]?.topicId || "";
+      } catch (_) {
+        return "";
+      }
+    }
+
     function renderMatchedFiles(files, payload = {}) {
       const box = document.getElementById("matched-files");
       if (payload.bookId && NO_AUDIO_BOOK_IDS.has(payload.bookId)) {
@@ -1186,6 +1214,19 @@
           }
         }));
 
+        const latestTopicId = await getLatestTopicId(courseId, token);
+
+        const bodyPayload = {
+          title: payload.title,
+          description: payload.description,
+          workType: "ASSIGNMENT",
+          state: "DRAFT",
+          materials
+        };
+        if (latestTopicId) {
+          bodyPayload.topicId = latestTopicId;
+        }
+
         const res = await fetch(
           `https://classroom.googleapis.com/v1/courses/${encodeURIComponent(courseId)}/courseWork`,
           {
@@ -1194,13 +1235,7 @@
               Authorization: `Bearer ${token}`,
               "Content-Type": "application/json"
             },
-            body: JSON.stringify({
-              title: payload.title,
-              description: payload.description,
-              workType: "ASSIGNMENT",
-              state: "DRAFT",
-              materials
-            })
+            body: JSON.stringify(bodyPayload)
           }
         );
 
@@ -1224,11 +1259,13 @@
         }
 
         const courseLink = await resolveCourseLink(courseId, token);
-        const draftLink = created.alternateLink || `${courseLink.replace(/\/+$/, "")}/a/${encodeURIComponent(created.id || "")}/details`;
+        const draftLink = created.alternateLink || courseLink;
+        const topicNote = latestTopicId ? " · đã gán chủ đề mới nhất" : " · chưa tìm thấy chủ đề";
 
-        status.innerHTML = `Đã tạo bản nháp thành công (ID: ${escapeHtml(created.id || "")}, đính kèm ${attachedCount}/${limitedFiles.length} file). ` +
-          `<a href="${courseLink}" target="_blank" rel="noopener">Mở lớp học sinh</a> · ` +
-          `<a href="${draftLink}" target="_blank" rel="noopener">Mở bài nháp</a>`;
+        status.innerHTML =
+          `Đã tạo bản nháp thành công (ID: ${escapeHtml(created.id || "")}, đính kèm ${attachedCount}/${limitedFiles.length} file${escapeHtml(topicNote)}). ` +
+          `<a href="${draftLink}" target="_blank" rel="noopener">Mở bản nháp</a> · ` +
+          `<a href="${courseLink}" target="_blank" rel="noopener">Mở lớp học sinh</a>`;
       } catch (e) {
         status.textContent = "Lỗi tạo bản nháp: " + (e.message || JSON.stringify(e));
       }
