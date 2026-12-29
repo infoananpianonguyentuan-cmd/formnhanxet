@@ -130,23 +130,14 @@
       color: #6b7280;
       margin: 8px 0 4px;
     }
-    .draft-box {
-      margin-top: 10px;
+    .help-note {
+      margin-top: 5px;
+      font-size: 12px;
+      color: #4b5563;
       background: #f8fafc;
-      border: 1px dashed #94a3b8;
-      border-radius: 10px;
-      padding: 9px 11px;
-      font-size: 13px;
-      color: #334155;
-      white-space: pre-wrap;
-    }
-    .draft-box strong {
-      display: block;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      color: #64748b;
-      margin-bottom: 3px;
+      border-left: 3px solid #2563eb;
+      padding: 6px 9px;
+      border-radius: 6px;
     }
     .preview-area {
       background: #f8fafc;
@@ -266,7 +257,9 @@
         <label>Mức độ / Cách luyện đã đạt</label>
         <div class="chip-group" id="oldChecks">
           <label class="chip"><input type="checkbox" value="Metronome 60" /> Metronome 60</label>
+          <label class="chip"><input type="checkbox" value="Metronome 70" /> Metronome 70</label>
           <label class="chip"><input type="checkbox" value="Metronome 80" /> Metronome 80</label>
+          <label class="chip"><input type="checkbox" value="Metronome 90" /> Metronome 90</label>
           <label class="chip"><input type="checkbox" value="Metronome 100" /> Metronome 100</label>
           <label class="chip"><input type="checkbox" value="File nhạc" /> File nhạc</label>
           <label class="chip"><input type="checkbox" value="Song tấu giáo viên" /> Song tấu giáo viên</label>
@@ -275,10 +268,6 @@
       <div class="field">
         <label for="oldNote">Ghi chú thêm của giáo viên (Bài cũ)</label>
         <textarea id="oldNote" placeholder="Nhập đoạn văn ngắn nhận xét thêm về bài cũ..."></textarea>
-      </div>
-      <div class="draft-box">
-        <strong>Nháp hiển thị (Bài cũ)</strong>
-        <span id="oldDraft"></span>
       </div>
     </section>
 
@@ -294,7 +283,9 @@
         <div class="chip-group" id="newChecks">
           <label class="chip"><input type="checkbox" value="Vỡ bài" /> Đọc nốt / vỡ bài (Vỡ bài)</label>
           <label class="chip"><input type="checkbox" value="Metronome 60" /> Metronome 60</label>
+          <label class="chip"><input type="checkbox" value="Metronome 70" /> Metronome 70</label>
           <label class="chip"><input type="checkbox" value="Metronome 80" /> Metronome 80</label>
+          <label class="chip"><input type="checkbox" value="Metronome 90" /> Metronome 90</label>
           <label class="chip"><input type="checkbox" value="Metronome 100" /> Metronome 100</label>
           <label class="chip"><input type="checkbox" value="File nhạc" /> File nhạc</label>
           <label class="chip"><input type="checkbox" value="Song tấu giáo viên" /> Song tấu giáo viên</label>
@@ -303,10 +294,6 @@
       <div class="field">
         <label for="newNote">Ghi chú thêm của giáo viên (Bài mới)</label>
         <textarea id="newNote" placeholder="Nhập đoạn văn ngắn nhận xét thêm về bài mới..."></textarea>
-      </div>
-      <div class="draft-box">
-        <strong>Nháp hiển thị (Bài mới)</strong>
-        <span id="newDraft"></span>
       </div>
     </section>
 
@@ -318,7 +305,9 @@
         <div class="chip-group" id="hwChecks">
           <label class="chip"><input type="checkbox" value="Đọc nốt" /> Đọc nốt</label>
           <label class="chip"><input type="checkbox" value="Metronome 60" /> Metronome 60</label>
+          <label class="chip"><input type="checkbox" value="Metronome 70" /> Metronome 70</label>
           <label class="chip"><input type="checkbox" value="Metronome 80" /> Metronome 80</label>
+          <label class="chip"><input type="checkbox" value="Metronome 90" /> Metronome 90</label>
           <label class="chip"><input type="checkbox" value="Metronome 100" /> Metronome 100</label>
           <label class="chip"><input type="checkbox" value="File nhạc" /> File nhạc</label>
           <label class="chip"><input type="checkbox" value="Ôn lại lý thuyết" /> Ôn lại phần lý thuyết</label>
@@ -327,10 +316,6 @@
       <div class="field">
         <label for="hwNote">Dặn dò thêm (nếu có)</label>
         <textarea id="hwNote" placeholder="Ví dụ: Con xem trước bài mới nhé"></textarea>
-      </div>
-      <div class="draft-box">
-        <strong>Nháp hiển thị (Về nhà)</strong>
-        <span id="hwDraft"></span>
       </div>
     </section>
 
@@ -356,15 +341,10 @@
 
       <div class="field" style="margin-top: 10px;">
         <label for="todayContent">Nội dung hôm nay học</label>
-        <textarea id="todayContent" placeholder="Ví dụ: Ngốc nghếch"></textarea>
-      </div>
-      <div class="field">
-        <label for="progressPoint">Điểm tiến bộ (tùy chọn)</label>
-        <textarea id="progressPoint" placeholder="Ví dụ: xinh zai"></textarea>
-      </div>
-      <div class="field">
-        <label for="improvePoint">Điểm cần cải thiện</label>
-        <textarea id="improvePoint" placeholder="Ví dụ: nghèo"></textarea>
+        <textarea id="todayContent" placeholder="Ghi nhận xét tổng hợp theo dàn ý bên dưới..."></textarea>
+        <div class="help-note">
+          Gợi ý dàn ý: Hôm nay học kiến thức nào mới, có tiến bộ không, có cần lưu ý gì không, có điểm gì cần cải thiện không.
+        </div>
       </div>
       <div class="field">
         <label for="teacherCode">Mã giáo viên</label>
@@ -432,12 +412,14 @@
       { id: "ggf", label: "Gun Gun Foundation" },
       { id: "cz1", label: "Czerny 1" },
       { id: "cz2", label: "Czerny 2" },
-      { id: "cz3", label: "Czerny 3" }
+      { id: "cz3", label: "Czerny 3" },
+      { id: "test", label: "Làm bài test" }
     ];
 
     const NO_AUDIO_BOOK_IDS = new Set([
       "ggf", "gg1", "gg2", "gg3",
-      "cz1", "cz2", "cz3"
+      "cz1", "cz2", "cz3",
+      "test"
     ]);
 
     const TEACHER_CODES = [
@@ -494,6 +476,7 @@
     function formatBookTitle(book) {
       const b = (book || "").trim();
       if (!b) return "";
+      if (/^làm bài test$/i.test(b)) return "Làm bài test";
       if (/^chiếp chiếp$/i.test(b)) return "Chiếp Chiếp";
       if (/^khuông nhạc màu(\s+\d+)?$/i.test(b)) {
         const match = b.match(/\d+/);
@@ -560,7 +543,7 @@
     }
 
     function formatMetronomeGhep(item) {
-      if (/^metronome\s+(60|80|100)$/i.test(item)) return `ghép ${item}`;
+      if (/^metronome\s+(60|70|80|90|100)$/i.test(item)) return `ghép ${item}`;
       return item;
     }
 
@@ -645,21 +628,11 @@
       return out;
     }
 
-    function buildGeneralComment({ attPos, attNeg, todayContent, progressPoint, improvePoint }) {
+    function buildGeneralComment({ attPos, attNeg, todayContent }) {
       const sentences = [];
       const attitudePhrase = joinAttitudesWithBut(attPos, attNeg);
       if (attitudePhrase) sentences.push(`Hôm nay con tập bài ${attitudePhrase}.`);
-
-      const mainParts = [];
-      if (todayContent) mainParts.push(uppercaseFirst(todayContent.replace(/[.]+$/, "")));
-      if (progressPoint) mainParts.push(progressPoint.replace(/[.]+$/, ""));
-
-      const cleanImprove = improvePoint ? improvePoint.replace(/[.]+$/, "") : "";
-
-      if (mainParts.length && cleanImprove) sentences.push(`${mainParts.join(". ")} nhưng ${lowercaseFirst(cleanImprove)}`);
-      else if (mainParts.length) sentences.push(mainParts.join(". "));
-      else if (cleanImprove) sentences.push(uppercaseFirst(cleanImprove));
-
+      if (todayContent) sentences.push(uppercaseFirst(todayContent));
       return sentences.join(" ");
     }
 
@@ -679,27 +652,21 @@
       const hasNewLesson = Boolean(newSong);
 
       const oldText = buildOldSection({ song: oldSong, checks: oldChecks, note: oldNote, book, hasNewLesson });
-      $("oldDraft").textContent = oldText || "(Chưa chọn/nhập)";
-
       const newText = buildNewSection({ song: newSong, checks: newChecks, note: newNote, book });
-      $("newDraft").textContent = newText || "(Chưa chọn/nhập)";
 
       const hwChecks = getCheckedValues("hwChecks");
       const hwNote = $("hwNote").value.trim();
       const hwText = buildHwSection({ newSong, oldSong, checks: hwChecks, note: hwNote, book });
-      $("hwDraft").textContent = hwText || "(Chưa chọn/nhập)";
 
       const attPos = getCheckedValues("attPosChecks");
       const attNeg = getCheckedValues("attNegChecks");
 
       const todayContent = $("todayContent").value.trim();
-      const progressPoint = $("progressPoint").value.trim();
-      const improvePoint = $("improvePoint").value.trim();
       const teacherCode = $("teacherCode").value;
 
       const titleParts = [];
       if (sessionNum) titleParts.push(`BUỔI ${sessionNum}`.toUpperCase());
-      if (book) titleParts.push(`SÁCH ${book}`.toUpperCase());
+      if (book) titleParts.push(book.toLowerCase() === "làm bài test" ? "LÀM BÀI TEST" : `SÁCH ${book}`.toUpperCase());
       $("previewTitle").textContent = titleParts.join(" - ") || "(Chưa nhập thông tin buổi học)";
 
       const blocks = [];
@@ -727,7 +694,7 @@
         blocks.push({ html: escapeHtml(hwBlock), text: hwBlock });
       }
 
-      const generalComment = buildGeneralComment({ attPos, attNeg, todayContent, progressPoint, improvePoint });
+      const generalComment = buildGeneralComment({ attPos, attNeg, todayContent });
       if (generalComment) {
         const commentBlock = `*Nhận xét chung của con trong buổi\n${generalComment}`;
         blocks.push({ html: escapeHtml(commentBlock), text: commentBlock });
@@ -787,8 +754,6 @@
       $("newNote").value = "";
       $("hwNote").value = "";
       $("todayContent").value = "";
-      $("progressPoint").value = "";
-      $("improvePoint").value = "";
       $("teacherCode").value = "";
       document.querySelectorAll('input[type="checkbox"]').forEach((cb) => (cb.checked = false));
       setTodayDate();
@@ -924,6 +889,7 @@
       const s = normalizeSearchText(text);
       if (!s) return "";
 
+      if (/lam\s*bai\s*test/.test(s)) return "test";
       if (/\bjt\s*[-_ ]?1\b|\bjohn\s*thompson'?s?\s*1\b|\bjohn\s*1\b/.test(s)) return "jt1";
       if (/\bjt\s*[-_ ]?2\b|\bjohn\s*thompson'?s?\s*2\b|\bjohn\s*2\b/.test(s)) return "jt2";
 
@@ -1135,7 +1101,7 @@
     function renderMatchedFiles(files, payload = {}) {
       const box = document.getElementById("matched-files");
       if (payload.bookId && NO_AUDIO_BOOK_IDS.has(payload.bookId)) {
-        box.textContent = `Giáo trình ${payload.book || payload.bookId} không có file nhạc (đã ẩn danh sách file).`;
+        box.textContent = `${payload.book || payload.bookId} không có file nhạc (đã ẩn danh sách file).`;
         return;
       }
       if (!files.length) {
@@ -1213,8 +1179,6 @@
         const token = accessToken || await requestToken();
         const limitedFiles = currentMatchedFiles.slice(0, FORM_CONFIG.MAX_FILES);
 
-        // Phương án chính quy + least-privilege: không gọi GET drive/v3/files/{id} gây rớt file giả;
-        // gửi thẳng materials hợp lệ và để Classroom xác thực quyền chia sẻ thực tế.
         const materials = limitedFiles.map(f => ({
           driveFile: {
             driveFile: { id: f.id, title: f.name },
